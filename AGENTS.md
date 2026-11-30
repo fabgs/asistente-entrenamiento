@@ -1,7 +1,7 @@
 # Guía para agentes
 
-1. **Lee [PLAN.md](PLAN.md) entero antes de tocar nada.** Es la fuente de verdad de requisitos, modelo de datos, reglas de progresión y hoja de ruta.
-2. Trabaja **por fases** (PLAN.md §13), en orden. Al terminar una tarea, marca su casilla; al terminar una fase, añade una línea al registro de cambios (§17).
+1. **Antes de tocar nada, lee de [PLAN.md](PLAN.md) el índice, §1–2 y la fase en curso de §13, y entera cada sección que vayas a tocar.** Es la fuente de verdad de requisitos, modelo de datos, reglas de progresión y hoja de ruta. Lo terminado (fases 0–35 y registro de cambios) está en [docs/historial.md](docs/historial.md), las pruebas en [docs/pruebas.md](docs/pruebas.md) y las ideas futuras en [docs/ideas.md](docs/ideas.md): léelos cuando haga falta.
+2. Trabaja **por fases** (PLAN.md §13), en orden. Al terminar una tarea, marca su casilla; al terminar una fase, muévela a [docs/historial.md](docs/historial.md) («Fases terminadas») y añade allí su línea al registro de cambios.
 3. Si cambias una decisión del plan, actualiza PLAN.md en el mismo commit explicando el motivo.
 4. **[ARCHITECTURE.md](ARCHITECTURE.md) describe lo que hace el código**: capas, cada pantalla con desde dónde se llega y a dónde lleva, mapas de navegación, base de datos, flujos y segundo plano. Si añades o cambias una pantalla, una navegación, una tabla o migración, un flujo o algo nativo, actualízalo en el mismo commit (su §7 dice qué tocar) junto con su cabecera de versión.
 
@@ -58,7 +58,7 @@ Necesitas `ANDROID_HOME` apuntando al SDK de Android (en este equipo: `%LOCALAPP
 npm run typecheck && npm run lint && npm test
 ```
 
-Lo que dependa de notificaciones, segundo plano o permisos **no está terminado hasta probarlo en un Android real** (checklist de PLAN.md §14). Si no puedes probarlo, dilo explícitamente.
+Lo que dependa de notificaciones, segundo plano o permisos **no está terminado hasta probarlo en un Android real** (checklist de [docs/pruebas.md](docs/pruebas.md)). Si no puedes probarlo, dilo explícitamente.
 
 ## Repo público: privacidad
 

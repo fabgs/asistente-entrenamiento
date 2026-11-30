@@ -2,7 +2,7 @@ import { distanceM, type LatLon } from './gps';
 
 /**
  * GPX without dependencies (React Native has no DOMParser): enough of the format to read the track
- * or route of a file from Wikiloc and the like, and to write a walk for them (PLAN.md §13, fase 26).
+ * or route of a file from Wikiloc and the like, and to write a walk for them (fase 26, docs/historial.md).
  */
 
 export interface GpxPoint extends LatLon {

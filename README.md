@@ -4,7 +4,8 @@ App personal (Android, y en iPhone sin Mac: ver abajo) para entrenar con progres
 
 **Estado:** el modo entrenamiento, las recomendaciones de peso, el recordatorio diario, el perfil y la vista de dieta funcionan; falta verificarlos en un móvil real y completar los editores (rutinas, dieta) y el backup. Detalle por fases en [PLAN.md](PLAN.md#13-hoja-de-ruta).
 
-- Plan completo, decisiones y hoja de ruta: [PLAN.md](PLAN.md)
+- Plan, decisiones y hoja de ruta: [PLAN.md](PLAN.md); lo terminado y el registro de cambios, en [docs/historial.md](docs/historial.md)
+- Cómo está hecho el código: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Instrucciones para agentes: [AGENTS.md](AGENTS.md)
 - Una instalación nueva solo trae el catálogo de ejercicios y alimentos ([data/seed/catalog.json](data/seed/catalog.json)); cada uno monta sus rutinas, cardio y dieta. Los datos del Excel original ([data/seed/seed.json](data/seed/seed.json)) son datos de prueba: los usan los tests y el botón «Cargar datos de prueba» de los builds de desarrollo.
 

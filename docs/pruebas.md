@@ -1,0 +1,98 @@
+# Pruebas de Entreno
+
+Las pruebas de la app: unitarias, integración, la lista manual en el dispositivo y la no regresión de cada versión. Antes era PLAN.md §14. Las referencias «§N» son a [PLAN.md](../PLAN.md); las pruebas de cada fase están también en su fase ([historial.md](historial.md) o PLAN.md §13).
+
+- **Unitarias** (Jest, `src/domain/__tests__`): nutrición, progresión, calendario/mensajes, máquina de estados, conversión de días, formateo es-ES. Son los fixtures de §4, §5 y §6.2.
+- **Integración** (`src/db/__tests__`): importación del seed, sesiones y recomendaciones sobre SQLite real en memoria (`node:sqlite` vía `createTestDb()`).
+- **Manual en dispositivo** (checklist antes de cerrar las fases 2 y 3):
+  - [x] Descanso suena con pantalla bloqueada (≤ 3 s). OnePlus 7 Pro, Android 12: 1,7 s y 1,1 s de retraso medidos con `dumpsys`.
+  - [x] Descanso suena con la app cerrada desde multitarea (el servicio de la cuenta atrás mantiene vivo el proceso; la alarma es de `AlarmManager`).
+  - [x] −30/+30/Saltar reprograman o cancelan bien (no suena una notificación antigua).
+  - [x] Matar la app durante el descanso y reabrir: estado correcto. Con `am crash` la alarma sigue, suena (1,9 s de retraso) y al reabrir sale «¡Descanso terminado!». La cuenta atrás y la burbuja mueren con el proceso.
+  - [ ] Recordatorio diario en modo avión y tras reiniciar.
+  - [x] Cambiar la hora del recordatorio no deja notificaciones duplicadas (siempre 7 alarmas).
+  - [x] Modo silencio / No molestar: el fin del descanso suena con No molestar activo (canal con uso de alarma). Probado en el OnePlus.
+  - [x] Con el móvil bloqueado se ve la cuenta atrás del descanso y desaparece al llegar a 0. Para que salga arriba y al momento en Android 12+, la notificación es coloreada, tiene grupo propio y `FOREGROUND_SERVICE_IMMEDIATE`.
+  - [x] Al salir de la app durante el descanso aparece la burbuja; se puede arrastrar; tocarla vuelve al entreno; desaparece al volver a la app. En OnePlus el permiso abre la lista general de apps (la app lo indica).
+- **No regresión de la 1.3.0** (en el OnePlus, antes de darla por buena):
+  - [x] Descanso con la pantalla bloqueada, con la app en segundo plano y con la app cerrada: suena con 3 s de retraso como mucho. 2026-11-03, 1.3.2 (descansos acortados con −30 s, móvil cargando por USB): 0,16 s, 0,14 s y 0,16 s; tras matar la app, 0,11 s.
+  - [x] Tocar la notificación vuelve al descanso, con la acción correcta en la barra.
+  - [x] Matar la app en mitad de una serie y en mitad de un descanso: vuelve igual (Hoy ofrece «Continuar entreno», que abre la serie o el descanso con el tiempo que quedaba; la alarma sigue programada).
+  - [x] Doble toque rápido en «Serie hecha»: una sola serie y el descanso en marcha.
+  - [x] Atrás con una hoja o el ⋮ abiertos: se cierra la capa sin salir de la pantalla.
+  - [ ] Caminata de 15 min, 5 de ellos con el móvil bloqueado, con pausa y reanudación.
+  - [x] Teclado: reps en la barra, título y «Guardar» siguen visibles. Falló en el OnePlus (el teclado tapaba la parte de abajo de la barra); corregido en la 1.3.2 (14.6).
+  - [ ] Imagen «Sin fondo» en Instagram (¿respeta la transparencia?).
+- **Entreno en curso (1.3.4)**, en el OnePlus:
+  - [x] La notificación sale arriba al empezar, cambia a la cuenta atrás en el descanso y vuelve sola al acabar; desaparece al descartar. 2026-11-04, OnePlus (Android 12), con un ejercicio suelto: «Ejercicio suelto · Serie 1 de 3 · Remo con barra (90º) · 35 kg» → «Descanso» → «Serie 2 de 3…».
+- **Hacer otra cosa (1.3.4)**, en el OnePlus:
+  - [ ] Un cardio del pool (marcar e iniciar una caminata): sale en «Hecho» y desaparece del pool; el ✓ lo devuelve. *(El pool con los datos reales sí: Caminar L-M-J-V agrupada, las dos bicis y Descanso / Caminar.)*
+  - [x] Ejercicio suelto: la notificación «Ejercicio suelto» cambia con cada serie y desaparece al descartar.
+  - [ ] Matar la app (`am crash`) con un ejercicio suelto en curso y reabrirla: vuelve la notificación con el título y el texto correctos.
+- **Seguridad (1.3.4)**, en el OnePlus, con los datos copiados en GitHub:
+  - [ ] Instalar encima de la versión con la base sin cifrar (sin modo pruebas): todo sigue igual y la base ya no empieza por «SQLite format 3».
+  - [ ] Poner contraseña → la copia de GitHub es ilegible; `scripts/decrypt-backup.mjs` la abre con la contraseña; restaurarla en el móvil no la pide (misma sal) y en uno sin la clave sí. Cuánto tarda la clave en el OnePlus.
+  - [x] Pitido nativo: `[sprint] pitido N ms` con la app delante, bloqueada y matada (≤ 0,05 s y variación ≤ 0,05 s). 2026-11-04 en el OnePlus: delante 41, 8 y 13 ms; con la pantalla bloqueada, 3 ms; matando la app en el descanso, 2 ms (la alarma de respaldo). Antes, por notificación, de 360 a 840 ms. Aprende una latencia de salida de ~75 ms.
+  - [ ] Oírlo: suena en modo silencio y con No molestar, y una salida anulada no suena.
+- **Sprints (1.3.4)**, en el OnePlus, con los datos copiados en GitHub y el modo pruebas activo:
+  - [x] Retraso del pitido con la app delante, con la pantalla bloqueada y con la app matada: ≤ 0,3 s y variación ≤ 0,1 s, 10 de 10. **No se cumple** (2026-11-04, 5 salidas): la alarma llega a su hora, pero Android retiene la notificación ~200 ms antes de sonar (`mCreationTimeMs` → `mInterruptionTimeMs`, la espera del asistente de notificaciones) y SystemUI prepara el reproductor después. El sonido queda listo de +0,36 a +0,84 s tras la salida (delante: +0,36, +0,57 y +0,84; bloqueado: +0,47; con la app matada: +0,68). La línea `[sprint] pitido N ms` del JS engaña (dice 9–123 ms): mide cuándo llega a la app, no cuándo suena. → pitido nativo (16.14).
+  - [ ] Suena con el volumen de alarma, en modo silencio y con No molestar, y se distingue a la primera del sonido del descanso. *(Va por el flujo de alarma, `streamType=4`; la política de No molestar del OnePlus deja pasar las alarmas. Falta oírlo.)*
+  - [ ] Volver a la app menos de 1 s antes de la salida: el pitido suena una sola vez.
+  - [x] De 3 a 6 sprints sobre 60–100 m medidos al aire libre: error ≤ 5 m en los de calidad buena y una punta creíble; ajustar `GPS_LAG_MS`. **No se cumple** (2026-11-11, el usuario: 6 sprints sobre la misma recta de 30–40 m, con el móvil en la mano): 17, 17, 10, 24, 15 y 19 m y puntas de 7 a 20 km/h, todos «buenos». En sus `lap_fixes` (ubicación fusionada, 1 punto/s, ±3–10 m, llegando 30–100 ms después de su hora): la velocidad Doppler se queda en ~2 m/s en cuatro de seis, las posiciones despegan 2–3 s después del pitido y siguen a 2–8 m/s 3 s después de «Parar», donde acaban los puntos guardados. → GPS del chip, recta en el mapa y velocidad = recta ÷ tiempo (fase 30).
+  - [x] Doppler: en `lap_fixes`, qué parte de los puntos en movimiento trae velocidad; desfase `received_at − t`. *2026-11-11: todos traen velocidad, pero filtrada (no sirve); el desfase, de 32 a 104 ms.*
+  - [x] Bloquear con PIN en el descanso: el pitido suena y el botón de encendido muestra «Parar» sin pedir el PIN; tocarlo para el sprint y empieza el descanso con el móvil bloqueado.
+  - [x] Matar la app (`am crash`) en la cuenta atrás: la alarma levanta el proceso, el pitido suena y al abrir la app el sprint sigue corriendo desde la salida; a los 60 s, «¿Se te olvidó parar?» y «Quitar este sprint» funcionan. Al terminar no queda ninguna notificación.
+  - [ ] Doble toque en «Parar», «Deshacer», salida anulada, ±30 s, Saltar descanso, Otro sprint, Terminar ahora y «Seguir sin GPS».
+  - [ ] Imagen Oscuro y Sin fondo en Instagram.
+- **1.5.3** (fase 31), en el emulador y, lo de GitHub, en un móvil con el repositorio y el token:
+  - [x] «¿Restaurar la copia?» dice la fecha y qué trae, con una copia con datos y con una vacía (emulador, «Importar copia»).
+  - [x] Actualizar encima de la 1.5.2 sin perder nada (emulador).
+  - [ ] Móvil que ya subía sus copias, tras actualizar: la copia automática y «Subir ahora» siguen sin preguntar («Última copia · hace…»).
+  - [ ] Móvil recién instalado, con el repositorio y el token: al guardar, «Ya hay una copia en GitHub» con «Restaurar…»; poner la contraseña antes de restaurar no sube nada («La copia de GitHub no se ha tocado: no es de este móvil») y «Última copia» dice por qué; «Subir ahora» pregunta («Subir encima»); tras «Restaurar…», «Subir ahora» sube sin preguntar.
+  - [ ] «Reiniciar datos ahora» sin modo pruebas: al día siguiente la copia de GitHub sigue siendo la buena.
+- **1.5.2** (fase 30), en el emulador y en el OnePlus:
+  - [ ] «Listo»: la secuencia con el número del plan, «Salida en 5 s», la tarjeta de la recta sin marcar, escrita (sin mapa) y marcada (con su mini-mapa), y la fila del plan; al 130 % de letra y en claro.
+  - [ ] Hoja «Plan»: cambiar sprints, descanso y cuenta; el botón y la secuencia cambian al momento; la actividad queda igual para el próximo día; con sprints hechos, no deja bajar de los hechos más uno.
+  - [ ] Recta: «Fijar salida», la línea y los metros en vivo, «Guardar · N m», fuera de rango, «Cambiar salida», cambiar de capa, «Centrar en mi posición» en curso, «Escribir los metros» (también vacía, que la quita), «Deshacer» en el aviso, abrir con una recta ya marcada, sin conexión y sin posición.
+  - [ ] Cifras con recta y sin ella: las tres de arriba, la tabla (el mejor tiempo en verde), las notas, el descanso, *Hechos*, el detalle con su mapa, Hoy, el historial y la imagen para compartir.
+  - [ ] GPS del chip en el emulador (`simulate_sprint.py --doppler`): `[sprint] gnss en marcha` en `logcat`, sprints «bien medidos» y sus trazas sobre la recta en el detalle; sin el oyente (matar la app en un descanso), vuelve a arrancar solo.
+  - [ ] Actualizar encima de la 1.5.1: la migración 16 no pierde nada y los sprints de antes salen con «≈».
+  - [ ] Móvil: que el chip da puntos con la pantalla bloqueada (`logcat` y, al terminar, `lap_fixes` con puntos de las dos fuentes), y la recta de la sesión del 2026-11-11 marcada después. **Y los sprints de verdad con el chip: lo hará el usuario** (30.6).
+- **1.4.7** (fase 24), en el emulador y en el OnePlus:
+  - [ ] Calentamiento: «Empezar rutina» con el interruptor activo abre el cronómetro; Atrás → lista con la barra; elegir otro ejercicio lo pone como siguiente; «Empezar · …» abre la serie; matar la app calentando y «Continuar entreno» vuelve al calentamiento con su tiempo.
+  - [ ] Tiempos: un entreno corto con un descanso alargado y otro saltado; el resumen dice el calentamiento y el descanso frente al plan, y cada tarjeta sus descansos.
+  - [ ] Zoom: pellizco, doble toque, arrastre con la foto ampliada y que un pellizco no pase de foto (el pellizco no se simula con adb: en el móvil).
+  - [ ] Récords con la copia del usuario (366 entrenos importados): totales, por año, tus rutinas, otros ejercicios y caminatas.
+  - [ ] Silueta: los dos modos, que el modo se recuerde al cerrar la app, y la lectura de un músculo secundario.
+- **1.5.1** (fase 29), en el emulador y en el OnePlus:
+  - [ ] Dieta · Hoy: marcar un alimento y una comida entera; la rejilla y «2 de 4 comidas» siguen; cerrar la app y siguen marcados; al día siguiente, la lista limpia y el día anterior en «Esta semana».
+  - [ ] Cambiar el plan de hoy a un plan de día y a otro día de la semana, con una comida ya marcada (se queda, y su cabecera dice de qué plan es); «Deshacer»; con todo marcado, no cambia y lo dice.
+  - [ ] Planes: crear un plan de día como copia y vacío, añadirle y quitarle alimentos (el día del que se copió no cambia), renombrarlo, copiarlo a un día con «Deshacer» y borrarlo siendo el de hoy.
+  - [ ] La fila «Dieta» de Hoy, pendiente y hecha, y que desaparece con «Comidas en Hoy» apagado.
+  - [ ] Mapa de calor en el acento, en oscuro y en claro y con otro acento; «© OpenStreetMap» centrado y legible en el mapa de calor y en el mapa grande de una caminata.
+  - [ ] La copia de seguridad en GitHub trae los planes de día y lo marcado.
+- **1.5.0** (fase 28), en el emulador y en el OnePlus:
+  - [ ] Descarga: tres entrenos seguidos con las mismas reps dentro del rango dejan «Bajar a …» con su motivo; el segundo avisa en su «Se mantiene»; Aplicar y Deshacer; la hoja «Cuándo bajar el peso» lo dice con su ejemplo.
+  - [ ] Cardio: una actividad «Sin día» creada en Cardio semanal sale en «Hacer otro cardio» y nunca en «Para hoy»; el círculo de una fila de la hoja la deja en «Hecho» con «Sin grabar» y su ✓ la desmarca; una caminata hecha sale arriba con «Hecho hoy», se repite y son dos filas en «Hecho»; borrar una deja la otra y el día hecho.
+  - [ ] Sprints: «Cuenta previa» de 10 s (la cuenta, «Saltar descanso» y «−30 s»); «Recta» en el editor y en el ⋮ de una sesión, y las dos cifras bajo la tabla; un botón de volumen para el sprint (`adb shell input keyevent 24`) y antes de 3 s no hace nada; la notificación «Sprint N de M» con «Parar».
+  - [ ] Móvil: lo de la fase 28 (teclas de volumen, «Parar» con la pantalla bloqueada, vibración, cuenta larga con la pantalla apagada).
+- **1.4.10** (fase 27), en el emulador y en el OnePlus:
+  - [ ] Mapa de calor: la fila en Mis rutas, los dos modos y que el modo se recuerde, la leyenda con el corte real en «Siempre», tocar un camino con poco y con mucho zoom y tocar fuera, «ver todo», sin conexión y sin caminatas. Con `simulate_walk.py`: la misma vuelta varias veces, `--reverse` y `--detour 150`, y que las uniones no queden a trozos.
+  - [ ] Aviso de récord: una serie que bate el peso, una que bate las reps con el peso máximo, una que iguala (nada), una aproximación (nada), corregirla (se va la etiqueta) y un ejercicio con menos de 3 entrenos (nada); la etiqueta «Récord» en el descanso y en el resumen; al guardar una caminata que mejora el tiempo de su ruta.
+  - [ ] Tema: los cuatro acentos en oscuro y en claro en Hoy, un entreno entero con descanso, el resumen, el Perfil con la silueta en sus dos modos, Músculos, Historial, una caminata con mapa y gráfica, el mapa grande (Mapa, Satélite y 3D), Mis rutas, Récords, Ajustes, `/dev/componentes` y la imagen para compartir en sus cuatro estilos (siempre oscura). La hoja «Apariencia» al 130 % y con un entreno en curso (no deja aplicar). Que el reinicio vuelve a Ajustes.
+  - [ ] Seguir una ruta: lo recorrido se va del gris en el mapa del directo, el grande y el 3D; el mapa no se acerca solo; terminada, sin gris.
+  - [ ] Móvil: el modo claro al sol durante un entreno entero; el mapa de calor con las caminatas reales; el aviso de récord en un entreno de verdad.
+- **1.4.9** (fase 26), en el emulador con `scripts/simulate_walk.py` y en el OnePlus:
+  - [ ] «Iniciar» una caminata con rutas: la hoja, el interruptor del aviso y «Caminar libre»; «Seguir esta ruta» en el detalle de una ruta; «Seguir una ruta…», «Dejar de seguir la ruta» (con Deshacer) y el aviso en el ⋮.
+  - [ ] La píldora en cada estado (lejos, en la ruta, fuera, final, en pausa) y la ruta en gris en el mapa del directo, el grande y el 3D (desde la 1.4.10 ya no en la caminata terminada).
+  - [ ] Salirse con la pantalla bloqueada y volver: «Te has salido de la ruta», el recordatorio y «De vuelta en la ruta» (`dumpsys notification`).
+  - [ ] Importar un GPX (también uno roto) y exportar una caminata y una ruta.
+  - [ ] Al 130 %: la hoja y la píldora.
+  - [ ] Móvil: seguir una ruta de verdad y salirse a propósito; cuánta batería gasta en 1 h.
+- **1.4.8** (fase 25), en el emulador con `scripts/simulate_walk.py` y en el OnePlus:
+  - [ ] «Guardar como ruta» en una caminata: el nombre propuesto, «Ruta guardada · la has hecho N veces» con «Ver», y la fila «Mis rutas» en Historial → Cardio.
+  - [ ] Repetir la ruta (la misma, al revés y una variante): las dos primeras se enlazan solas al terminar y dicen su vez y su tiempo frente a las anteriores; la variante pregunta, «No» con «Deshacer» y «Sí».
+  - [ ] Una ruta: mapa con las fotos de todas las veces, Mejor y Última, la gráfica desde dos veces, las veces con su motivo si no compiten, renombrar y «Borrar ruta» (las caminatas siguen).
+  - [ ] «Quitar de la ruta» y «Deshacer»; copia → restaurar con las rutas y sus enlaces.
+  - [ ] Al 130 %: la fila de Mis rutas, la tarjeta de la pregunta y la fila de la ruta en la caminata.
+  - [ ] Móvil: repetir de verdad una caminata guardada como ruta (la enlaza sola y compara el tiempo).

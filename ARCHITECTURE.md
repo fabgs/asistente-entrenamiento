@@ -1,12 +1,12 @@
 # Arquitectura de Entreno
 
-Documentación técnica de la app: capas, pantallas y navegación, base de datos, flujos y lo que corre en segundo plano. Describe **lo que hace el código**; los requisitos y las decisiones están en [PLAN.md](PLAN.md) y las normas de trabajo en [AGENTS.md](AGENTS.md). Si este documento y el código no coinciden, manda el código (y hay que corregir esto).
+Documentación técnica de la app: capas, pantallas y navegación, base de datos, flujos y lo que corre en segundo plano. Describe **lo que hace el código**; los requisitos y las decisiones están en [PLAN.md](PLAN.md) y las normas de trabajo en [AGENTS.md](AGENTS.md). Si este documento y el código no coinciden, manda el código (y hay que corregir esto). No hace falta leerlo entero: el índice y las secciones que toque el cambio (§7 dice cuáles).
 
 | | |
 |---|---|
 | Versión de la app | **1.5.7** (`versionCode` 30, `buildNumber` 30 en iOS, [app.json](app.json)) |
 | Esquema de la BD | **17** (`PRAGMA user_version`, 17 migraciones) |
-| Revisado | 2026-11-25, versión 1.5.7 (la Actividad en directo de iOS: `targets/live` y `LiveActivities.swift`; la caminata desde `liveCardio.ts`), 1.5.6 (iOS con la barra de pestañas nativa y una cabecera nativa por pestaña, `TabStack`; el botón Atrás solo con la flecha; los botones de la cabecera sin el margen de Android en iOS; fecha y hora con `pickDate`; dos móviles: la copia sube cuando cambian los datos y el otro ofrece traerla, `CopySync`), 1.5.5 (la app en iPhone sin Mac: `.ipa` sin firmar en GitHub Actions, `pbkdf2Sha256` en Swift, lo que solo tiene Android oculto en iOS) y 1.5.4 (el descanso ya no se corta al elegir en la lista un ejercicio terminado; «Una serie más» en el descanso con `workout_session.next_extra`, migración 17; en Dieta · Hoy, la cantidad de hoy de un alimento y lo comido fuera del plan; la duración de la imagen del entreno con sus unidades pequeñas) |
+| Revisado | 2026-11-25, versión 1.5.7 (la Actividad en directo de iOS: `targets/live` y `LiveActivities.swift`; la caminata desde `liveCardio.ts`). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
 
 **Índice**: [1. Capas](#1-resumen-y-capas) · [2. Pantallas](#2-pantallas) · [3. Mapa de navegación](#3-mapa-de-navegación) · [4. Base de datos](#4-base-de-datos) · [5. Flujos](#5-flujos-principales) · [6. Segundo plano y nativo](#6-segundo-plano-y-nativo) · [7. Mantener este documento](#7-cómo-mantener-este-documento)
 

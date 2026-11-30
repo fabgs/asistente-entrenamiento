@@ -4,7 +4,7 @@ import { countOf } from './progress';
 import { fixed } from './walkStats';
 
 /**
- * Whether a walk repeats a saved route (PLAN.md §13, fase 25): a cheap filter on where it starts and
+ * Whether a walk repeats a saved route (fase 25, docs/historial.md): a cheap filter on where it starts and
  * ends and how long it is, and then its shape on a grid of cells about the size of the GPS error.
  */
 

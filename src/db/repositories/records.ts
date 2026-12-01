@@ -3,6 +3,7 @@ import { normalizeForSearch } from '@/domain/format';
 import { decodeSamples } from '@/domain/gps';
 import {
   exerciseBest,
+  liftedKg,
   longestWalkText,
   sessionHasRecord,
   usualUnit,
@@ -51,8 +52,9 @@ export interface ExerciseRecordRow {
 }
 
 export interface RecordsData {
-  totals: { workouts: number; imported: number; since: string | null; sets: number; reps: number };
-  years: { year: string; workouts: number; sets: number; perWeek: number }[];
+  /** `kg`: the kilos moved (liftedKg). */
+  totals: { workouts: number; imported: number; since: string | null; sets: number; reps: number; kg: number };
+  years: { year: string; workouts: number; sets: number; perWeek: number; kg: number }[];
   /** The exercises of the active routines, in their order. */
   routines: ExerciseRecordRow[];
   /** Those with sets in no active routine (archived, from the notes, loose), alphabetically. */
@@ -71,15 +73,17 @@ export interface RecordsData {
 /** Everything of Récords (PLAN.md §6.6), up to `today`. */
 export async function loadRecords(db: Db, today: string): Promise<RecordsData> {
   const sets = (
-    await db.getAllAsync<Omit<RecordSet, 'imported'> & { imported: number }>(
+    await db.getAllAsync<Omit<RecordSet, 'imported'> & { imported: number; pair: number }>(
       `SELECT s.exercise_id AS exerciseId, s.session_id AS sessionId, w.date, w.started_at AS startedAt, w.imported,
-              COALESCE(rs.unit, 'reps') AS unit, s.weight_kg AS weightKg, s.reps
+              COALESCE(rs.unit, 'reps') AS unit, s.weight_kg AS weightKg, s.reps,
+              COALESCE(e.pair, 0) AS pair
        FROM set_log s
        JOIN workout_session w ON w.id = s.session_id
        LEFT JOIN routine_slot rs ON rs.id = s.slot_id
+       LEFT JOIN exercise e ON e.id = s.exercise_id
        WHERE w.status = 'finished' AND s.is_warmup = 0 AND s.reps > 0`,
     )
-  ).map((r) => ({ ...r, imported: bool(r.imported) }));
+  ).map((r) => ({ ...r, imported: bool(r.imported), pair: bool(r.pair) }));
   const workouts = await db.getFirstAsync<{ workouts: number; imported: number | null; since: string | null }>(
     `SELECT COUNT(*) AS workouts, SUM(imported) AS imported, MIN(date) AS since FROM workout_session WHERE status = 'finished'`,
   );
@@ -97,13 +101,18 @@ export async function loadRecords(db: Db, today: string): Promise<RecordsData> {
       sets: sets.length,
       // A hold of 7 min would add 420.
       reps: sets.reduce((sum, s) => sum + (s.unit === 'reps' ? s.reps : 0), 0),
+      kg: liftedKg(sets),
     },
-    years: perYear.map(({ year, workouts: count }) => ({
-      year,
-      workouts: count,
-      sets: sets.filter((s) => s.date.startsWith(year)).length,
-      perWeek: workoutsPerWeek(count, year, since ?? `${year}-01-01`, today),
-    })),
+    years: perYear.map(({ year, workouts: count }) => {
+      const ofYear = sets.filter((s) => s.date.startsWith(year));
+      return {
+        year,
+        workouts: count,
+        sets: ofYear.length,
+        perWeek: workoutsPerWeek(count, year, since ?? `${year}-01-01`, today),
+        kg: liftedKg(ofYear),
+      };
+    }),
     ...(await exerciseRecords(db, sets)),
     times: await timeRecords(db),
     walks: await walks(db),

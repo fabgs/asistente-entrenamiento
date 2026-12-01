@@ -1,7 +1,9 @@
 import {
   calendarDaysBetween,
   CATALOG_MUSCLES,
+  constancy,
   contributionsTo,
+  formatConstancy,
   formatDaysAgo,
   formatSetsOfPlan,
   hasMuscles,
@@ -18,6 +20,8 @@ import {
   RECENT_DAYS,
   recencyLevel,
   recencyLevels,
+  recentWeeks,
+  setsPerWeek,
   weekBefore,
   setShare,
   setsPerMuscle,
@@ -229,5 +233,50 @@ describe('«Últimos días»', () => {
 
   it('reads the days in words', () => {
     expect([0, 1, 2, 9].map(formatDaysAgo)).toEqual(['Hoy', 'Ayer', 'Hace 2 días', 'Hace 9 días']);
+  });
+});
+
+describe('constancy (1.6.0)', () => {
+  it('lists the 8 whole weeks before this one, oldest first, and this one so far', () => {
+    // Wednesday 2 December 2026.
+    const weeks = recentWeeks('2026-12-02', null);
+    expect(weeks).toHaveLength(9);
+    expect(weeks[0]).toEqual({ from: '2026-10-05', to: '2026-10-11', current: false });
+    expect(weeks[7]).toEqual({ from: '2026-11-23', to: '2026-11-29', current: false });
+    expect(weeks[8]).toEqual({ from: '2026-11-30', to: '2026-12-02', current: true });
+  });
+
+  it('leaves out the weeks before the first workout ever', () => {
+    const weeks = recentWeeks('2026-12-02', '2026-11-18');
+    expect(weeks.map((w) => w.from)).toEqual(['2026-11-16', '2026-11-23', '2026-11-30']);
+    expect(recentWeeks('2026-12-02', '2026-12-01')).toEqual([{ from: '2026-11-30', to: '2026-12-02', current: true }]);
+  });
+
+  it('adds the sets of each week, the real ones or the share of a muscle', () => {
+    const weeks = recentWeeks('2026-12-02', '2026-11-18');
+    const musclesOf = new Map([[1, ROW], [2, SQUAT]]);
+    const rows = [
+      { exerciseId: 1, date: '2026-11-17', sets: 3 },
+      { exerciseId: 2, date: '2026-11-22', sets: 4 },
+      { exerciseId: 1, date: '2026-11-26', sets: 3 },
+      { exerciseId: 1, date: '2026-12-01', sets: 2 },
+      // Outside every week.
+      { exerciseId: 1, date: '2026-11-01', sets: 9 },
+    ];
+    expect(setsPerWeek(rows, weeks, musclesOf)).toEqual([7, 3, 2]);
+    expect(setsPerWeek(rows, weeks, musclesOf, 'lats')).toEqual([3, 3, 2]);
+    expect(setsPerWeek(rows, weeks, musclesOf, 'biceps')).toEqual([1.5, 1.5, 1]);
+    expect(setsPerWeek(rows, weeks, musclesOf, 'glutes')).toEqual([2, 0, 0]);
+  });
+
+  it('averages the whole weeks against the plan of now', () => {
+    const weeks = recentWeeks('2026-12-02', '2026-11-18');
+    const c = constancy([60, 50, 10], weeks, 65);
+    expect(c).toEqual({ weeks: 2, average: 55, share: 55 / 65 });
+    expect(formatConstancy(c, 65)).toBe('Media de 2 semanas: 55 de 65 series · 85 %');
+    expect(formatConstancy(constancy([60, 50, 10], weeks, 0), 0)).toBe('Media de 2 semanas: 55 series');
+    // Only this week: nothing to average yet.
+    const first = recentWeeks('2026-12-02', '2026-12-01');
+    expect(formatConstancy(constancy([4], first, 65), 65)).toBeNull();
   });
 });

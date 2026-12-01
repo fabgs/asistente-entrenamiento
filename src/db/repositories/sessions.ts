@@ -1,5 +1,5 @@
 import { recommend } from '@/domain/progression';
-import { looseSlotIds, slotToOpen } from '@/domain/workoutMachine';
+import { extraSlotIds, looseSlotIds, parseWeightToday, slotToOpen, withWeightToday, type WeightToday } from '@/domain/workoutMachine';
 import { localDateString } from '@/domain/schedule';
 import type { ProgressionSettings, SessionPerformance } from '@/domain/types';
 import { bool, type Db } from '../db';
@@ -41,6 +41,8 @@ export interface Session {
    * más», or a finished exercise chosen in the list). Any other step clears it.
    */
   nextExtra: boolean;
+  /** Weights only for this workout (1.6.0), by slot. */
+  weightToday: WeightToday;
 }
 
 /** Warming up: the stopwatch before the first exercise is running. */
@@ -85,6 +87,7 @@ interface SessionRow {
   warmup_ended_at: number | null;
   set_started_at: number | null;
   next_extra: number;
+  weight_today: string | null;
 }
 
 /**
@@ -123,6 +126,7 @@ function toSession(row: SessionRow): Session {
     warmupEndedAt: row.warmup_ended_at,
     setStartedAt: row.set_started_at,
     nextExtra: bool(row.next_extra),
+    weightToday: parseWeightToday(row.weight_today),
   };
 }
 
@@ -244,11 +248,14 @@ export async function startLooseSession(db: Db, slotId: number, now: Date): Prom
   return id;
 }
 
-/** «Añadir otro ejercicio» to a loose session: it becomes the one in course (not while resting). */
+/**
+ * «Añadir otro ejercicio» to a loose session, or «Añadir ejercicio solo hoy» to a routine one (1.6.0):
+ * it becomes the one in course (not while resting). It stays while it has sets.
+ */
 export async function addLooseExercise(db: Db, sessionId: number, slotId: number): Promise<boolean> {
   const result = await db.runAsync(
     `UPDATE workout_session SET current_slot_id = ?
-     WHERE id = ? AND status = 'in_progress' AND routine_id IS NULL AND rest_ends_at IS NULL`,
+     WHERE id = ? AND status = 'in_progress' AND rest_ends_at IS NULL`,
     slotId,
     sessionId,
   );
@@ -256,12 +263,40 @@ export async function addLooseExercise(db: Db, sessionId: number, slotId: number
 }
 
 /**
- * The exercises of a session: those of its routine or, for a loose one, the slots of its sets and
- * the one in course (archived ones included, so their sets do not vanish).
+ * The exercises of a session: those of its routine and the ones added only for today (1.6.0) or, for a
+ * loose one, the slots of its sets and the one in course (archived ones included, so their sets do not
+ * vanish). With today's weights in place.
  */
 export async function sessionSlots(db: Db, session: Session, sets: SetLog[]): Promise<Slot[]> {
-  if (session.routineId !== null) return listSlots(db, session.routineId);
-  return listSlotsByIds(db, looseSlotIds(sets, session.currentSlotId));
+  let slots: Slot[];
+  if (session.routineId !== null) {
+    const own = await listSlots(db, session.routineId);
+    const extra = extraSlotIds(
+      own.map((s) => s.id),
+      sets,
+      session.currentSlotId,
+    );
+    slots = extra.length > 0 ? [...own, ...(await listSlotsByIds(db, extra)).map((s) => ({ ...s, extra: true }))] : own;
+  } else {
+    slots = await listSlotsByIds(db, looseSlotIds(sets, session.currentSlotId));
+  }
+  return withWeightToday(slots, session.weightToday);
+}
+
+/**
+ * «Cambiar peso · Solo hoy» (1.6.0): the weight of a slot for this workout only (`undefined` takes it
+ * away). The slot keeps its own, and the session gives it no suggestion.
+ */
+export async function setWeightToday(db: Db, sessionId: number, slotId: number, kg: number | null | undefined): Promise<void> {
+  const row = await db.getFirstAsync<{ weight_today: string | null }>('SELECT weight_today FROM workout_session WHERE id = ?', sessionId);
+  const today = parseWeightToday(row?.weight_today);
+  if (kg === undefined) delete today[slotId];
+  else today[slotId] = kg;
+  await db.runAsync(
+    'UPDATE workout_session SET weight_today = ? WHERE id = ?',
+    Object.keys(today).length > 0 ? JSON.stringify(today) : null,
+    sessionId,
+  );
 }
 
 export async function updateSessionState(
@@ -511,12 +546,26 @@ async function proposeForSlot(db: Db, slot: Slot, sessionId: number, settings: P
   }
 }
 
-/** Active slots that have working sets (not just warm-ups) in the session, loose ones included. */
+/**
+ * Active slots that have working sets (not just warm-ups) in the session, loose ones and those added
+ * only for today included. Not one done with a weight only for today (1.6.0): it says nothing about
+ * the slot's own weight, and «subir» from a lighter one would go down.
+ */
 async function trainedSlots(db: Db, session: Session): Promise<Slot[]> {
   const sets = (await listSets(db, session.id)).filter((s) => !s.isWarmup);
-  const slots =
-    session.routineId !== null ? await listSlots(db, session.routineId) : await listSlotsByIds(db, looseSlotIds(sets, null), true);
-  return slots.filter((slot) => sets.some((s) => s.slotId === slot.id));
+  let slots: Slot[];
+  if (session.routineId !== null) {
+    const own = await listSlots(db, session.routineId);
+    const extra = extraSlotIds(
+      own.map((s) => s.id),
+      sets,
+      null,
+    );
+    slots = [...own, ...(await listSlotsByIds(db, extra, true)).map((s) => ({ ...s, extra: true }))];
+  } else {
+    slots = await listSlotsByIds(db, looseSlotIds(sets, null), true);
+  }
+  return slots.filter((slot) => sets.some((s) => s.slotId === slot.id) && !(slot.id in session.weightToday));
 }
 
 /**
@@ -549,7 +598,7 @@ export async function finishSession(
       now,
       sessionId,
     );
-    for (const slot of slots) await proposeForSlot(db, slot, sessionId, settings, now, session.routineId !== null);
+    for (const slot of slots) await proposeForSlot(db, slot, sessionId, settings, now, session.routineId !== null && !slot.extra);
   });
   return 'finished';
 }
@@ -584,7 +633,7 @@ export async function refreshRecommendations(
       sessionId,
     );
     if (applied) continue;
-    await db.withTransactionAsync(() => proposeForSlot(db, slot, sessionId, settings, now, session.routineId !== null));
+    await db.withTransactionAsync(() => proposeForSlot(db, slot, sessionId, settings, now, session.routineId !== null && !slot.extra));
   }
 }
 

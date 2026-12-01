@@ -5,11 +5,10 @@ import { SearchField } from '@/components/SearchField';
 import { Card, Divider, EmptyState, ExerciseIcon, ListRow, Loading, Screen, useBusy } from '@/components/ui';
 import { listExercises, type Exercise } from '@/db/repositories/exercises';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
-import { listSlotsByIds, looseSlotFor } from '@/db/repositories/routines';
-import { addLooseExercise, getActiveSession, getSession, listSets, openNextSet, startLooseSession } from '@/db/repositories/sessions';
+import { looseSlotFor } from '@/db/repositories/routines';
+import { addLooseExercise, getActiveSession, getSession, listSets, openNextSet, sessionSlots, startLooseSession } from '@/db/repositories/sessions';
 import { normalizeForSearch } from '@/domain/format';
 import { matchesExercise, muscleLabel } from '@/domain/muscles';
-import { looseSlotIds } from '@/domain/workoutMachine';
 import { useDb, useLoader } from '@/hooks/data';
 
 /** Alphabetical without minding accents, as in the catalog. */
@@ -21,7 +20,8 @@ const byName = (a: Exercise, b: Exercise) => {
 /**
  * Picks any exercise of the catalog to do on its own (PLAN.md §6.4, «Ejercicio suelto»). One in a
  * routine keeps that routine's weight and prescription; one in none gets its own slot (looseSlotFor).
- * With `sesion`, it adds another one to that loose workout.
+ * With `sesion`, it adds another one to that loose workout or, to a routine workout, one only for
+ * today (1.6.0): the routine does not change.
  */
 export default function LooseExerciseScreen() {
   const { sesion } = useLocalSearchParams<{ sesion?: string }>();
@@ -32,17 +32,18 @@ export default function LooseExerciseScreen() {
 
   const { data } = useLoader(async (db) => {
     let taken: number[] = [];
+    let ofRoutine = false;
     if (sessionId !== null) {
       const session = await getSession(db, sessionId);
       if (session) {
-        const slots = await listSlotsByIds(db, looseSlotIds(await listSets(db, sessionId), session.currentSlotId));
-        taken = slots.map((s) => s.exerciseId);
+        taken = (await sessionSlots(db, session, await listSets(db, sessionId))).map((s) => s.exerciseId);
+        ofRoutine = session.routineId !== null;
       }
     }
-    return { exercises: await listExercises(db), taken: new Set(taken), muscles: await allExerciseMuscles(db) };
+    return { exercises: await listExercises(db), taken: new Set(taken), ofRoutine, muscles: await allExerciseMuscles(db) };
   });
 
-  const title = sessionId === null ? 'Ejercicio suelto' : 'Añadir otro ejercicio';
+  const title = sessionId === null ? 'Ejercicio suelto' : data?.ofRoutine ? 'Solo para hoy' : 'Añadir otro ejercicio';
   if (!data) {
     return (
       <>

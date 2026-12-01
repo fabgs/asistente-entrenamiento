@@ -415,6 +415,11 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE workout_session ADD COLUMN next_extra INTEGER NOT NULL DEFAULT 0;
   `,
+  // A weight only for one workout (1.6.0, «Hacer otra cosa»): JSON of slot id → kg (null: no added
+  // load). The routine keeps its own; the sets keep what was lifted.
+  `
+  ALTER TABLE workout_session ADD COLUMN weight_today TEXT;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

@@ -2,12 +2,15 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { HEAT } from '@/components/BodyMap';
+import { WeeklyBars } from '@/components/Constancy';
 import { UnmappedRow } from '@/components/MuscleWeek';
 import { Sheet } from '@/components/Sheet';
 import { AppText, Card, Icon, ListGroup, ListRow, Loading, Screen, Section } from '@/components/ui';
 import { loadMuscleWeek, type MuscleWeekData } from '@/db/repositories/muscles';
 import {
+  constancy,
   contributionsTo,
+  formatConstancy,
   formatSetsOfPlan,
   MUSCLE_GROUPS,
   MUSCLE_INFO,
@@ -15,6 +18,7 @@ import {
   muscleLevel,
   muscleWeek,
   setsPerMuscle,
+  setsPerWeek,
   totalSets,
   type Muscle,
   type MuscleWeek,
@@ -35,7 +39,10 @@ export default function MusclesScreen() {
   const [open, setOpen] = useState<Muscle | null>(null);
   if (!data) return <Loading />;
 
-  const rows = muscleWeek(setsPerMuscle(data.done, data.musclesOf), setsPerMuscle(data.planned, data.musclesOf));
+  const planned = setsPerMuscle(data.planned, data.musclesOf);
+  const rows = muscleWeek(setsPerMuscle(data.done, data.musclesOf), planned);
+  const plannedTotal = totalSets(data.planned);
+  const perWeek = setsPerWeek(data.byDate, data.weeks, data.musclesOf);
   return (
     <Screen>
       {data.unmapped.length > 0 ? (
@@ -51,6 +58,15 @@ export default function MusclesScreen() {
         </Card>
       </Section>
 
+      {perWeek.some((v) => v > 0) ? (
+        <Section label="Constancia">
+          <Card>
+            <WeeklyBars values={perWeek} weeks={data.weeks} planned={plannedTotal} />
+            <ConstancyText perWeek={perWeek} weeks={data.weeks} planned={plannedTotal} />
+          </Card>
+        </Section>
+      ) : null}
+
       {MUSCLE_GROUPS.map((group) => (
         <Section key={group.key} label={group.label}>
           <ListGroup>
@@ -64,7 +80,7 @@ export default function MusclesScreen() {
       ))}
 
       <Sheet visible={open !== null} title={open ? muscleLabel(open) : ''} onClose={() => setOpen(null)}>
-        {open ? <Contributions muscle={open} data={data} onOpen={() => setOpen(null)} /> : null}
+        {open ? <Contributions muscle={open} data={data} planned={planned[open]} onOpen={() => setOpen(null)} /> : null}
       </Sheet>
     </Screen>
   );
@@ -118,14 +134,46 @@ function MuscleRow({ week, onPress }: { week: MuscleWeek; onPress: () => void })
   );
 }
 
-/** The exercises behind a muscle's figure: sets done this week of those planned. Each opens its editor. */
-function Contributions({ muscle, data, onOpen }: { muscle: Muscle; data: MuscleWeekData; onOpen: () => void }) {
+/** «Media de 8 semanas: 58 de 65 series · 89 %» and what the bars mean. */
+function ConstancyText({ perWeek, weeks, planned }: { perWeek: number[]; weeks: MuscleWeekData['weeks']; planned: number }) {
+  const text = formatConstancy(constancy(perWeek, weeks, planned), planned);
+  return (
+    <>
+      {text ? (
+        <AppText variant="secondary" tabular>
+          {text}
+        </AppText>
+      ) : null}
+      <AppText variant="caption">{planned > 0 ? 'La barra clara es esta semana; la raya, tu plan de ahora.' : 'La barra clara es esta semana.'}</AppText>
+    </>
+  );
+}
+
+/**
+ * The exercises behind a muscle's figure: sets done this week of those planned, each opening its
+ * editor; above, its weeks (Constancia, 1.6.0).
+ */
+function Contributions({ muscle, data, planned, onOpen }: { muscle: Muscle; data: MuscleWeekData; planned: number; onOpen: () => void }) {
   const items = contributionsTo(muscle, data.done, data.planned, data.musclesOf);
+  const perWeek = setsPerWeek(data.byDate, data.weeks, data.musclesOf, muscle);
+  const weeks = perWeek.some((v) => v > 0) ? (
+    <View style={styles.weeks}>
+      <AppText variant="label">Últimas semanas</AppText>
+      <WeeklyBars values={perWeek} weeks={data.weeks} planned={planned} height={56} />
+      <ConstancyText perWeek={perWeek} weeks={data.weeks} planned={planned} />
+    </View>
+  ) : null;
   if (items.length === 0) {
-    return <AppText variant="secondary">Ningún ejercicio de tu plan ni de esta semana trabaja este músculo.</AppText>;
+    return (
+      <View style={styles.weeks}>
+        {weeks}
+        <AppText variant="secondary">Ningún ejercicio de tu plan ni de esta semana trabaja este músculo.</AppText>
+      </View>
+    );
   }
   return (
-    <ScrollView style={styles.sheetScroll}>
+    <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
+      {weeks}
       <ListGroup style={{ backgroundColor: colors.cardAlt }}>
         {items.map((c) => (
           <ListRow
@@ -159,4 +207,6 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: radius.pill },
   mark: { position: 'absolute', top: -3, bottom: -3, width: 2, marginLeft: -1, backgroundColor: colors.text },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetContent: { gap: spacing.lg },
+  weeks: { gap: spacing.sm },
 });

@@ -102,6 +102,11 @@ export default function SummaryScreen() {
     }
     const keepReasons = new Map<number, Recommendation>();
     for (const slot of slots) {
+      // Done with a weight only for that workout (1.6.0): no suggestion, and the card says why.
+      if (slot.id in session.weightToday) {
+        keepReasons.set(slot.id, { action: 'manual', fromKg: slot.weightKg, toKg: slot.weightKg, reason: 'Con un peso solo para este entreno: sin sugerencia' });
+        continue;
+      }
       const history = await slotHistory(db, slot.id, 2 * RULE_HISTORY);
       const from = history.findIndex((h) => h.sessionId === id);
       if (from >= 0) {
@@ -140,11 +145,12 @@ export default function SummaryScreen() {
   // Warm-ups are shown, but never count as series or volume.
   const work = sets.filter((s) => !s.isWarmup);
   const warmupCount = sets.length - work.length;
-  // Each exercise counts its two dumbbells, if it has them; a set whose slot is gone counts once.
-  const volume = work.reduce(
-    (sum, s) => sum + volumeOf([s], slots.find((slot) => slot.id === s.slotId)?.exercisePair),
-    0,
-  );
+  // Each exercise counts its two dumbbells, if it has them; a set whose slot is gone counts once; a
+  // hold in seconds is no volume (1.6.0, as the kilos moved of Récords).
+  const volume = work.reduce((sum, s) => {
+    const slot = slots.find((x) => x.id === s.slotId);
+    return slot?.unit === 'seconds' ? sum : sum + volumeOf([s], slot?.exercisePair);
+  }, 0);
   // An imported session has no real duration (it was stored with a made-up hour).
   const duration = session.finishedAt && !session.imported ? formatDuration(session.finishedAt - session.startedAt) : '—';
   // Warm-up and rests, measured since 1.4.7: nothing for older or imported sessions.

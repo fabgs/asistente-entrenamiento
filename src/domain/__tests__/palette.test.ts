@@ -6,6 +6,8 @@ import {
   mix,
   over,
   parseThemePreference,
+  resolveMode,
+  shouldFollowSystem,
   themeLabel,
   withAlpha,
   type Palette,
@@ -93,14 +95,37 @@ describe('the colours of the app', () => {
 
   it('reads what is stored, and falls back to the default', () => {
     expect(parseThemePreference('{"mode":"light","accent":"pink"}')).toEqual({ mode: 'light', accent: 'pink' });
+    expect(parseThemePreference('{"mode":"system","accent":"blue"}')).toEqual({ mode: 'system', accent: 'blue' });
     expect(parseThemePreference('{"mode":"sepia","accent":"lime"}')).toEqual(DEFAULT_THEME);
     expect(parseThemePreference('{"accent":"teal"}')).toEqual({ mode: 'dark', accent: 'teal' });
     for (const bad of [null, undefined, '', 'no', 'null', '7']) expect(parseThemePreference(bad)).toEqual(DEFAULT_THEME);
   });
 
+  it('resolves «Sistema» to the mode of the phone, dark when it says nothing', () => {
+    expect(resolveMode('dark', 'light')).toBe('dark');
+    expect(resolveMode('light', 'dark')).toBe('light');
+    expect(resolveMode('system', 'light')).toBe('light');
+    expect(resolveMode('system', 'dark')).toBe('dark');
+    expect(resolveMode('system', null)).toBe('dark');
+  });
+
+  it('follows the phone only on coming back to a tab, with nothing in progress', () => {
+    const at = { choice: 'system', startedAs: 'dark', system: 'light', pathname: '/', busy: false } as const;
+    expect(shouldFollowSystem(at)).toBe(true);
+    for (const pathname of ['/rutinas', '/historial', '/dieta', '/perfil']) expect(shouldFollowSystem({ ...at, pathname })).toBe(true);
+    // The phone did not change.
+    expect(shouldFollowSystem({ ...at, system: 'dark' })).toBe(false);
+    // Inside an editor, a workout or Ajustes: next time.
+    for (const pathname of ['/rutina/3', '/workout/12', '/ajustes', '/records']) expect(shouldFollowSystem({ ...at, pathname })).toBe(false);
+    expect(shouldFollowSystem({ ...at, busy: true })).toBe(false);
+    // A fixed mode never follows.
+    expect(shouldFollowSystem({ ...at, choice: 'dark' })).toBe(false);
+  });
+
   it('names a theme and mixes colours', () => {
     expect(themeLabel(DEFAULT_THEME)).toBe('Oscuro · Verde');
     expect(themeLabel({ mode: 'light', accent: 'teal' })).toBe('Claro · Turquesa');
+    expect(themeLabel({ mode: 'system', accent: 'green' })).toBe('Sistema · Verde');
     expect(withAlpha('#4ADE80', 0.14)).toBe('rgba(74, 222, 128, 0.14)');
     expect(over('rgba(255, 255, 255, 0.5)', '#000000')).toBe('#808080');
     expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');

@@ -1,5 +1,7 @@
 import { Fragment, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Image, PixelRatio, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { CENTERED, coverRect, type PhotoFrame } from '@/domain/zoom';
+import { PixelRatio, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Stop } from 'react-native-svg';
 import type { LatLon } from '@/domain/gps';
 import { outline } from '@/domain/mapView';
@@ -27,6 +29,11 @@ export interface StoryExercise {
 /** The photo behind the «foto» look, framed to fill the image. */
 export interface StoryPhoto {
   uri: string;
+  /** Its size in pixels, to frame it. */
+  width: number;
+  height: number;
+  /** Where it is cut and how far in (1.6.0): moved with the fingers on the preview. Centred without it. */
+  frame?: SharedValue<PhotoFrame>;
 }
 
 /**
@@ -293,14 +300,13 @@ function PhotoBackground({
   dim?: number;
   onReady?: () => void;
 }) {
+  // On the UI thread: the image follows the fingers, and the capture takes it where it is.
+  // The shared value at the top of the closure: Reanimated only watches the ones it finds there.
+  const { frame, width: photoWidth, height: photoHeight } = photo;
+  const framed = useAnimatedStyle(() => coverRect(photoWidth, photoHeight, width, height, frame ? frame.get() : CENTERED));
   return (
     <>
-      <Image
-        source={{ uri: photo.uri }}
-        style={{ position: 'absolute', left: 0, top: 0, width, height }}
-        resizeMode="cover"
-        onLoadEnd={onReady}
-      />
+      <Animated.Image source={{ uri: photo.uri }} style={[{ position: 'absolute' }, framed]} resizeMode="cover" onLoadEnd={onReady} />
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="photoTop" x1="0" y1="0" x2="0" y2="1">

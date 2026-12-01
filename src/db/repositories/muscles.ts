@@ -2,16 +2,22 @@ import {
   lastWorkedPerMuscle,
   musclesFromRows,
   NO_MUSCLES,
+  recentWeeks,
   totalSets,
   weekBefore,
   weekSoFar,
   withoutMuscles,
+  type DatedSets,
   type ExerciseMuscles,
   type ExerciseSets,
   type LastWorked,
   type Muscle,
+  type WeekRange,
 } from '@/domain/muscles';
+import { isSprint, planWarnings, type PlanWarning } from '@/domain/planWarnings';
 import type { Db } from '../db';
+import { listCardio } from './cardio';
+import { listRoutines, listSlots } from './routines';
 
 type MuscleRow = { exerciseId: number; muscle: string; role: string };
 
@@ -62,6 +68,18 @@ export async function workSetsBetween(db: Db, from: string, to: string): Promise
   );
 }
 
+/** Work sets per exercise and day between two local dates, counted as in workSetsBetween (Constancia, 1.6.0). */
+export async function workSetsByDate(db: Db, from: string, to: string): Promise<DatedSets[]> {
+  return db.getAllAsync<DatedSets>(
+    `SELECT s.exercise_id AS exerciseId, w.date, COUNT(*) AS sets
+     FROM set_log s JOIN workout_session w ON w.id = s.session_id
+     WHERE w.status = 'finished' AND w.date BETWEEN ? AND ? AND s.is_warmup = 0 AND s.reps > 0
+     GROUP BY s.exercise_id, w.date`,
+    from,
+    to,
+  );
+}
+
 /** Work sets per exercise of one workout, counted as in workSetsBetween: its silhouette in the summary. */
 export async function workSetsOfSession(db: Db, sessionId: number): Promise<{ exerciseId: number; sets: number }[]> {
   return db.getAllAsync<{ exerciseId: number; sets: number }>(
@@ -85,6 +103,9 @@ export interface MuscleWeekData {
   lastWorked: Partial<Record<Muscle, LastWorked>>;
   /** The date of the latest finished workout, for a body map with nothing in the last days. */
   lastWorkout: string | null;
+  /** Constancia (1.6.0): the weeks it shows and the work sets of each day in them. */
+  weeks: WeekRange[];
+  byDate: DatedSets[];
 }
 
 /**
@@ -114,6 +135,10 @@ export async function loadMuscleWeek(db: Db, today: string): Promise<MuscleWeekD
     'SELECT id, name, archived FROM exercise',
   );
   const active = new Set(exercises.filter((e) => e.archived === 0).map((e) => e.id));
+  const first = await db.getFirstAsync<{ date: string | null }>(
+    `SELECT MIN(date) AS date FROM workout_session WHERE status = 'finished'`,
+  );
+  const weeks = recentWeeks(today, first?.date ?? null);
   return {
     done,
     planned,
@@ -127,7 +152,22 @@ export async function loadMuscleWeek(db: Db, today: string): Promise<MuscleWeekD
         `SELECT MAX(date) AS date FROM workout_session WHERE status = 'finished' AND date <= ?`,
         today,
       ))?.date ?? null,
+    weeks,
+    byDate: await workSetsByDate(db, weeks[0].from, today),
   };
+}
+
+/** Avisos del plan (1.6.0): the warnings of the whole weekly plan (planWarnings). */
+export async function loadPlanWarnings(db: Db): Promise<PlanWarning[]> {
+  const routines = await Promise.all(
+    (await listRoutines(db)).map(async (r) => ({
+      id: r.id,
+      weekdays: r.weekdays,
+      slots: (await listSlots(db, r.id)).map((s) => ({ exerciseId: s.exerciseId, sets: s.sets })),
+    })),
+  );
+  const cardio = (await listCardio(db)).map((c) => ({ name: c.name, weekday: c.weekday, sprint: isSprint(c) }));
+  return planWarnings(routines, cardio, await allExerciseMuscles(db));
 }
 
 /** Sets a week of the plan per exercise: each active slot's sets times the days of its routine. */

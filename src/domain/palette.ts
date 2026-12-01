@@ -1,23 +1,59 @@
 /**
- * The colours of the app (PLAN.md §8 and §12, 1.4.10): a dark or a light mode and one of four
- * accents, chosen in Ajustes → Apariencia. Pure: `src/theme.ts` builds `colors` from it once, when
- * the app starts.
+ * The colours of the app (PLAN.md §8 and §12, 1.4.10): a dark or a light mode, or the phone's
+ * (1.6.0), and one of four accents, chosen in Ajustes → Apariencia. Pure: `src/theme.ts` builds
+ * `colors` from it once, when the app starts.
  */
 
 export type ThemeMode = 'dark' | 'light';
+/** What is chosen in Apariencia: a mode, or whichever the phone is in. */
+export type ThemeChoice = ThemeMode | 'system';
 export type AccentKey = 'green' | 'teal' | 'blue' | 'pink';
 
 export interface ThemePreference {
+  mode: ThemeChoice;
+  accent: AccentKey;
+}
+
+/** A theme with its mode decided: what the colours are built from. */
+export interface ResolvedTheme {
   mode: ThemeMode;
   accent: AccentKey;
 }
 
-export const DEFAULT_THEME: ThemePreference = { mode: 'dark', accent: 'green' };
+export const DEFAULT_THEME = { mode: 'dark', accent: 'green' } as const satisfies ThemePreference;
 
-export const THEME_MODES: { value: ThemeMode; label: string }[] = [
+export const THEME_MODES: { value: ThemeChoice; label: string }[] = [
   { value: 'dark', label: 'Oscuro' },
   { value: 'light', label: 'Claro' },
+  { value: 'system', label: 'Sistema' },
 ];
+
+/** The mode of a choice; `system` is what the phone says (React Native's `Appearance`), dark if it says nothing. */
+export function resolveMode(choice: ThemeChoice, system: string | null | undefined): ThemeMode {
+  if (choice !== 'system') return choice;
+  return system === 'light' ? 'light' : 'dark';
+}
+
+/** The five tabs, the only screens where following the phone may restart the app. */
+export const TAB_PATHS: readonly string[] = ['/', '/rutinas', '/historial', '/dieta', '/perfil'];
+
+/**
+ * «Sistema» (1.6.0): whether to restart the app to take the phone's mode, checked when the app comes
+ * back to the foreground, so never in front of the user. Only on one of the tabs (an editor or a flow
+ * would lose what is open) and never with a workout or a cardio session in progress: otherwise it
+ * waits for the next time.
+ */
+export function shouldFollowSystem(at: {
+  choice: ThemeChoice;
+  /** The mode the app started in. */
+  startedAs: ThemeMode;
+  system: string | null | undefined;
+  pathname: string;
+  busy: boolean;
+}): boolean {
+  if (at.choice !== 'system' || at.busy || !TAB_PATHS.includes(at.pathname)) return false;
+  return resolveMode('system', at.system) !== at.startedAs;
+}
 
 interface Accent {
   key: AccentKey;
@@ -55,7 +91,7 @@ export function parseThemePreference(json: string | null | undefined): ThemePref
   try {
     const stored = JSON.parse(json) as Partial<ThemePreference> | null;
     return {
-      mode: stored?.mode === 'light' ? 'light' : 'dark',
+      mode: stored?.mode === 'light' || stored?.mode === 'system' ? stored.mode : 'dark',
       accent: ACCENTS.find((a) => a.key === stored?.accent)?.key ?? DEFAULT_THEME.accent,
     };
   } catch {
@@ -226,7 +262,7 @@ function trailRamp(tone: Accent, dark: boolean, grey: string): Pick<Palette, 'tr
  */
 const IN_PROGRESS_WITH_BLUE = { dark: '#2DD4BF', light: '#0B666C' };
 
-export function buildColors({ mode, accent }: ThemePreference): Palette {
+export function buildColors({ mode, accent }: ResolvedTheme): Palette {
   const dark = mode === 'dark';
   const tone = accentOf(accent);
   const primary = dark ? tone.dark : tone.light;

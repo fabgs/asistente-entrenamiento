@@ -19,7 +19,7 @@ import { loadRecords, type ExerciseRecordRow } from '@/db/repositories/records';
 import { formatClock, formatDateWithYear, formatMinutes, formatNumber } from '@/domain/format';
 import type { ExerciseMuscles } from '@/domain/muscles';
 import { countOf } from '@/domain/progress';
-import { formatRecordDate, recordReading } from '@/domain/records';
+import { formatLifted, formatRecordDate, liftedFigure, recordReading } from '@/domain/records';
 import { localDateString } from '@/domain/schedule';
 import { formatOverPlan, formatRest } from '@/domain/workoutTimes';
 import { useLoader } from '@/hooks/data';
@@ -67,6 +67,9 @@ export default function RecordsScreen() {
           <Stat label="Series" value={formatNumber(totals.sets, 0)} />
           <Stat label="Reps" value={formatNumber(totals.reps, 0)} />
         </StatRow>
+        <StatRow>
+          <Stat label="Kilos movidos" {...liftedFigure(totals.kg)} caption="El volumen de todos tus entrenos; del peso corporal, solo el lastre" />
+        </StatRow>
         {totals.since ? (
           <AppText variant="caption">
             {[`Desde el ${formatDateWithYear(totals.since)}`, totals.imported > 0 ? countOf(totals.imported, 'importado', 'importados') : null]
@@ -83,7 +86,18 @@ export default function RecordsScreen() {
               <ListRow
                 key={y.year}
                 title={y.year}
-                subtitle={`${countOf(y.workouts, 'entreno', 'entrenos')} · ${formatNumber(y.sets, 0)} ${y.sets === 1 ? 'serie' : 'series'}`}
+                subtitle={
+                  // Two lines: with the kilos (1.6.0) it does not fit in one at a large font size.
+                  <AppText variant="secondary" numberOfLines={2}>
+                    {[
+                      countOf(y.workouts, 'entreno', 'entrenos'),
+                      `${formatNumber(y.sets, 0)} ${y.sets === 1 ? 'serie' : 'series'}`,
+                      y.kg > 0 ? formatLifted(y.kg) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </AppText>
+                }
                 right={<Figure value={formatNumber(y.perWeek, 1)} caption="por semana" />}
               />
             ))}

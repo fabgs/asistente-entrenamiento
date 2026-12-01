@@ -26,6 +26,7 @@ import {
   Row,
   RowIcon,
   Screen,
+  Segmented,
   Stepper,
   Tag,
   Value,
@@ -49,6 +50,7 @@ import {
   openSlot,
   restoreSet,
   sessionSlots,
+  setWeightToday,
   updateSessionState,
   updateSetReps,
   updateSetWeight,
@@ -122,13 +124,12 @@ export default function WorkoutScreen() {
     if (!session) return null;
     const sets = await listSets(db, id);
     const slots = await sessionSlots(db, session, sets);
-    // A loose workout borrows its exercises from routines: «Cambiar peso» says which one it changes.
+    // A loose workout, and an exercise added only for today (1.6.0), borrow their exercises from
+    // routines: «Cambiar peso» says which one it changes.
     const routineNames = new Map<number, string>();
-    if (session.routineId === null) {
-      for (const routineId of new Set(slots.map((s) => s.routineId))) {
-        const routine = await getRoutine(db, routineId);
-        if (routine) routineNames.set(routineId, routine.name);
-      }
+    for (const routineId of new Set(slots.filter((s) => session.routineId === null || s.extra).map((s) => s.routineId))) {
+      const routine = await getRoutine(db, routineId);
+      if (routine) routineNames.set(routineId, routine.name);
     }
     const lastBySlot = new Map<number, number[]>();
     const warmupsBySlot = new Map<number, WarmupSet[]>();
@@ -452,13 +453,22 @@ export default function WorkoutScreen() {
         }}
         onCorrect={correctSet}
         onDelete={removeSet}
-        onWeight={async (kg) => {
-          await setSlotWeightManually(db, current.id, kg);
+        onWeight={async (kg, todayOnly) => {
+          if (todayOnly) await setWeightToday(db, id, current.id, kg);
+          else {
+            const own = current.todayOnly ? (current.routineWeightKg ?? null) : current.weightKg;
+            if (current.todayOnly) await setWeightToday(db, id, current.id, undefined);
+            if (kg !== own) await setSlotWeightManually(db, current.id, kg);
+          }
           reload();
         }}
         onSkip={skip}
-        canSkip={!loose}
-        weightNote={loose ? `también en «${data.routineNames.get(current.routineId) ?? 'su rutina'}»` : 'también para las próximas sesiones'}
+        canSkip={!loose && !current.extra}
+        weightNote={
+          loose || current.extra
+            ? `también en «${data.routineNames.get(current.routineId) ?? 'su rutina'}»`
+            : 'también para las próximas sesiones'
+        }
       />
     );
   }
@@ -593,12 +603,14 @@ function ExerciseList({
                   </AppText>
                   {slot.id === nextId && !rest && !warmup ? <Tag label="Siguiente" tone="success" /> : null}
                   {skippedSlot ? <Tag label="Saltado" /> : null}
+                  {slot.extra ? <Tag label="Solo hoy" /> : null}
                 </View>
               }
               subtitle={
                 <View>
                   <AppText variant="secondary" numberOfLines={1}>
-                    {formatLoad(slot.weightKg, isBodyweight(slot), slot.exercisePair)} · {formatTarget(slot.target, slot.unit, slot.perSide)}
+                    {formatLoad(slot.weightKg, isBodyweight(slot), slot.exercisePair)}
+                    {slot.todayOnly ? ' solo hoy' : ''} · {formatTarget(slot.target, slot.unit, slot.perSide)}
                     {warmupCount > 0 ? ` · ${warmupCount} aprox.` : ''}
                   </AppText>
                   {change && done === 0 ? <SuggestionLine change={change} readOnly /> : null}
@@ -608,6 +620,12 @@ function ExerciseList({
             />
           );
         })}
+        {session.routineId !== null && !rest ? (
+          <AddRow
+            title="Añadir ejercicio solo hoy"
+            onPress={() => router.push({ pathname: '/ejercicio-suelto', params: { sesion: String(session.id) } })}
+          />
+        ) : null}
         {session.routineId !== null ? (
           <AddRow
             title="Añadir ejercicio a la rutina"
@@ -872,7 +890,8 @@ function SetView({
   onWarmup: (weightKg: number | null, reps: number) => Promise<void>;
   onCorrect: (set: SetLog, reps: number, weightKg?: number | null) => void;
   onDelete: (set: SetLog) => void;
-  onWeight: (kg: number | null) => Promise<void>;
+  /** `todayOnly` (1.6.0): for this workout only; otherwise the slot's weight from now on. */
+  onWeight: (kg: number | null, todayOnly: boolean) => Promise<void>;
   onSkip: () => void;
   /** A loose exercise is not skipped: going back drops it if it has no sets. */
   canSkip: boolean;
@@ -891,10 +910,13 @@ function SetView({
   const [sheetKg, setSheetKg] = useState(0);
   const [saving, setSaving] = useState(false);
   const [appliedChange, setAppliedChange] = useState<WeightChange | null>(null);
+  const [weightMode, setWeightMode] = useState<WeightMode>('from');
   // Decided once per set (it remounts after each one): the wide action only before the first set
   // and for a pending suggestion; otherwise the quiet line.
   const [prominent] = useState(() => done === 0 && change?.status === 'pending');
-  const shown = appliedChange ?? change ?? null;
+  // With a weight only for today, no suggestion: it is about the slot's own weight.
+  const shown = slot.todayOnly ? null : (appliedChange ?? change ?? null);
+  const ownKg = slot.todayOnly ? (slot.routineWeightKg ?? null) : slot.weightKg;
   const { fontScale } = useWindowDimensions();
   // Same height for «Peso corporal» and a number at any font size.
   const numberLine = type.numberL.lineHeight * Math.min(fontScale, maxFontScale.numberL ?? 1);
@@ -926,6 +948,7 @@ function SetView({
   };
   const openWeight = () => {
     setSheetKg(slot.weightKg ?? 0);
+    setWeightMode(slot.todayOnly ? 'today' : 'from');
     setSheet({ kind: 'weight' });
   };
 
@@ -1024,7 +1047,7 @@ function SetView({
               android_ripple={{ color: colors.pressed }}
               style={styles.weightRow}
               accessibilityRole="button"
-              accessibilityLabel={`${weightLabel}: ${noLoad ? 'peso corporal' : formatKg(slot.weightKg ?? 0)}`}
+              accessibilityLabel={`${weightLabel}: ${noLoad ? 'peso corporal' : formatKg(slot.weightKg ?? 0)}${slot.todayOnly ? ', solo hoy' : ''}`}
               accessibilityHint={bodyweight ? 'Cambia el lastre' : 'Cambia el peso'}>
               <AppText variant="label">{weightLabel}</AppText>
               <View style={[styles.weightLine, { minHeight: numberLine }]}>
@@ -1035,6 +1058,7 @@ function SetView({
                 ) : (
                   <Value value={formatNumber(slot.weightKg ?? 0)} unit="kg" size="numberL" style={{ flex: 1 }} />
                 )}
+                {slot.todayOnly ? <Tag label="Solo hoy" /> : null}
                 <Icon name="pencil-outline" size={20} color={colors.muted} />
               </View>
             </Pressable>
@@ -1134,17 +1158,28 @@ function SetView({
       </Sheet>
 
       <Sheet visible={sheet?.kind === 'weight'} title={bodyweight ? 'Cambiar lastre' : 'Cambiar peso'} onClose={() => setSheet(null)}>
+        <Segmented options={WEIGHT_MODES} value={weightMode} onChange={setWeightMode} />
         <Stepper big decimal value={sheetKg} onChange={setSheetKg} step={increment} format={loadText} typing={false} />
         <AppText variant="caption">
-          {slot.exercisePair ? `De cada mancuerna; ${weightNote}` : capitalizeFirst(weightNote)}
+          {(() => {
+            if (weightMode === 'today') {
+              const today = `Solo en este entreno: la próxima vez, otra vez ${loadText(ownKg ?? 0)}, y de hoy no saldrá sugerencia.`;
+              return slot.exercisePair ? `De cada mancuerna. ${today}` : today;
+            }
+            return slot.exercisePair ? `De cada mancuerna; ${weightNote}` : capitalizeFirst(weightNote);
+          })()}
         </AppText>
         <Button
           size="lg"
           title={`Guardar ${loadText(sheetKg)}`}
-          disabled={kgOrNull(sheetKg) === slot.weightKg}
+          disabled={
+            weightMode === 'today'
+              ? kgOrNull(sheetKg) === (slot.todayOnly ? slot.weightKg : ownKg)
+              : kgOrNull(sheetKg) === ownKg && !slot.todayOnly
+          }
           onPress={async () => {
             setSheet(null);
-            await onWeight(kgOrNull(sheetKg));
+            await onWeight(kgOrNull(sheetKg), weightMode === 'today');
             // «Deshacer» would put back the weight from before the suggestion over this one.
             setAppliedChange(null);
           }}
@@ -1153,6 +1188,13 @@ function SetView({
     </>
   );
 }
+
+/** «Cambiar peso» (1.6.0): the slot's weight from now on, or only for this workout. */
+type WeightMode = 'from' | 'today';
+const WEIGHT_MODES: { value: WeightMode; label: string }[] = [
+  { value: 'from', label: 'Desde hoy' },
+  { value: 'today', label: 'Solo hoy' },
+];
 
 /** A label over its value in the set card; one TalkBack stop. */
 function InfoCell({ label, spoken, caption, children }: { label: string; spoken: string; caption?: string; children: ReactNode }) {

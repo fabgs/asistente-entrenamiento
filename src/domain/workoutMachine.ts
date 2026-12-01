@@ -77,6 +77,45 @@ export function slotToOpen(
   return nextPendingSlot(slots, sets, skipped, null);
 }
 
+/** A weight only for one workout (1.6.0): slot id → kg, null being without added load. */
+export type WeightToday = Record<number, number | null>;
+
+/** What `workout_session.weight_today` holds; anything unreadable is nothing. */
+export function parseWeightToday(json: string | null | undefined): WeightToday {
+  if (!json) return {};
+  try {
+    const value: unknown = JSON.parse(json);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    const today: WeightToday = {};
+    for (const [key, kg] of Object.entries(value)) {
+      const id = Number(key);
+      if (Number.isInteger(id) && (kg === null || (typeof kg === 'number' && kg >= 0))) today[id] = kg;
+    }
+    return today;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The slots of a workout with today's weights in place: what it shows, logs, says in the notification
+ * and proposes for warm-ups. Each keeps its own weight in `routineWeightKg`.
+ */
+export function withWeightToday<T extends { id: number; weightKg: number | null }>(
+  slots: readonly T[],
+  today: WeightToday,
+): (T & { todayOnly?: boolean; routineWeightKg?: number | null })[] {
+  return slots.map((s) => (s.id in today ? { ...s, weightKg: today[s.id], todayOnly: true, routineWeightKg: s.weightKg } : s));
+}
+
+/**
+ * The exercises added only for today to a routine workout (1.6.0): as in a loose one, the slots of
+ * its sets and the one in course, without those of the routine. One left without sets is gone.
+ */
+export function extraSlotIds(routineSlotIds: readonly number[], sets: DoneSet[], current: number | null): number[] {
+  return looseSlotIds(sets, current).filter((id) => !routineSlotIds.includes(id));
+}
+
 /**
  * The exercises of a loose session (no routine), in order: the slots of its sets (warm-ups
  * included) by their first set, then the one being done if it has no sets yet. A slot left without

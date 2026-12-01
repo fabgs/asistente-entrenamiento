@@ -45,6 +45,11 @@ export interface Slot {
   note: string | null;
   /** Its routine is the hidden one of loose exercises (looseSlotFor): it belongs to no routine. */
   looseOnly?: boolean;
+  /** In a workout (1.6.0): `weightKg` is only for this one; `routineWeightKg` is the slot's own. */
+  todayOnly?: boolean;
+  routineWeightKg?: number | null;
+  /** In a routine workout (1.6.0): an exercise from outside the routine, added only for today. */
+  extra?: boolean;
 }
 
 interface SlotRow {

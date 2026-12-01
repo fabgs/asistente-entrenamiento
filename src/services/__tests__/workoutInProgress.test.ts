@@ -27,6 +27,7 @@ const session = (over: Partial<Session> = {}): Session => ({
   warmupEndedAt: null,
   setStartedAt: null,
   nextExtra: false,
+  weightToday: {},
   ...over,
 });
 
@@ -55,7 +56,7 @@ describe('workout notification text', () => {
 
   it('follows a loose workout', () => {
     expect(inProgressText(session(), [remo], [])).toBe('0 de 3 series');
-    expect(inProgressText(session({ currentSlotId: 1 }), [remo], [set(1, 1)])).toBe('Serie 2 de 3 · Remo · 35 kg');
+    expect(inProgressText(session({ currentSlotId: 1 }), [remo], [set(1, 1)])).toBe('Remo · Serie 2 de 3 · 35 kg');
     const all = [set(1, 1), set(1, 2), set(1, 3)];
     expect(inProgressText(session(), [remo], all)).toBe('Ejercicio completado');
     const press = slot(2, 'Press', 1);
@@ -71,13 +72,13 @@ describe('workout notification text', () => {
   it('says «Serie extra» for one more set of an exercise already done (1.5.4)', () => {
     const press = slot(2, 'Press');
     const all = [set(1, 1), set(1, 2), set(1, 3)];
-    expect(describeNext({ kind: 'next_set', slotId: 1, setNumber: 4 }, [remo])).toBe('Serie extra · Remo · 35 kg');
+    expect(describeNext({ kind: 'next_set', slotId: 1, setNumber: 4 }, [remo])).toBe('Remo · Serie extra · 35 kg');
     // Resting after the last set: the next exercise, or the extra set once it is chosen.
     const resting = { routineId: 1, currentSlotId: 1, restEndsAt: 100 };
     expect(inProgressText(session(resting), [remo, press], all)).toBe('Siguiente ejercicio: Press · 35 kg');
-    expect(inProgressText(session({ ...resting, nextExtra: true }), [remo, press], all)).toBe('Serie extra · Remo · 35 kg');
+    expect(inProgressText(session({ ...resting, nextExtra: true }), [remo, press], all)).toBe('Remo · Serie extra · 35 kg');
     // And while doing it.
-    expect(inProgressText(session({ routineId: 1, currentSlotId: 1 }), [remo, press], all)).toBe('Serie extra · Remo · 35 kg');
+    expect(inProgressText(session({ routineId: 1, currentSlotId: 1 }), [remo, press], all)).toBe('Remo · Serie extra · 35 kg');
   });
 
   it('says it is warming up, and what comes after', () => {
@@ -88,6 +89,6 @@ describe('workout notification text', () => {
     expect(inProgressText(session({ ...warming, currentSlotId: 2 }), [remo, press], [])).toBe('Calentamiento · Siguiente: Press · 35 kg');
     expect(inProgressText(session(warming), [], [])).toBe('Calentamiento');
     // Once it ended, the set as always.
-    expect(inProgressText(session({ ...warming, warmupEndedAt: 1, currentSlotId: 1 }), [remo], [])).toBe('Serie 1 de 3 · Remo · 35 kg');
+    expect(inProgressText(session({ ...warming, warmupEndedAt: 1, currentSlotId: 1 }), [remo], [])).toBe('Remo · Serie 1 de 3 · 35 kg');
   });
 });

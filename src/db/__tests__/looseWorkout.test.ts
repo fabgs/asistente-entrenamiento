@@ -96,7 +96,7 @@ describe('loose workouts', () => {
     expect(await slotsOf(db, id)).toEqual([r.id, f.id]);
   });
 
-  it('do not take another exercise while resting, nor do routine workouts', async () => {
+  it('do not take another exercise while resting (a routine workout does, only for today, 1.6.0)', async () => {
     const db = await seededDb();
     const r = await remo(db);
     const f = await floor(db);
@@ -105,7 +105,7 @@ describe('loose workouts', () => {
     expect(await addLooseExercise(db, id, f.id)).toBe(false);
     await finish(db, id);
     const routineId = await startSession(db, r.routineId, NOW);
-    expect(await addLooseExercise(db, routineId, f.id)).toBe(false);
+    expect(await addLooseExercise(db, routineId, f.id)).toBe(true);
   });
 
   it('open the set to do next', async () => {

@@ -1,6 +1,6 @@
 import { DarkTheme, DefaultTheme } from 'expo-router';
-import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
-import { buildColors, MAP_BRIGHTNESS, type Palette } from '@/domain/palette';
+import { Appearance, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { buildColors, MAP_BRIGHTNESS, resolveMode, type Palette, type ThemeMode } from '@/domain/palette';
 import { readThemePreference } from '@/services/themePreference';
 
 /**
@@ -9,10 +9,17 @@ import { readThemePreference } from '@/services/themePreference';
  * colours and none can keep an old one.
  */
 export const theme = readThemePreference();
-export const isDark = theme.mode === 'dark';
+
+// What the system draws itself (date and time pickers, the window behind a screen sliding over
+// another) follows the chosen mode; with «Sistema», the override goes and the phone's mode is read.
+Appearance.setColorScheme(theme.mode === 'system' ? 'auto' : theme.mode);
+
+/** The mode the app runs in: the chosen one, or the phone's when it started (1.6.0). */
+export const mode: ThemeMode = resolveMode(theme.mode, Appearance.getColorScheme());
+export const isDark = mode === 'dark';
 
 /** Every colour of the app, with what each one means (`src/domain/palette.ts`, PLAN.md §12). */
-export const colors: Palette = buildColors(theme);
+export const colors: Palette = buildColors({ mode, accent: theme.accent });
 
 /**
  * The share image does not follow the mode: its looks (Mapa, Foto, Oscuro, Sin fondo) are always
@@ -21,7 +28,7 @@ export const colors: Palette = buildColors(theme);
 export const imageColors: Palette = buildColors({ mode: 'dark', accent: theme.accent });
 
 /** MapLibre's `raster-brightness-max` for the map tiles: darkened in the dark mode. */
-export const mapBrightness = MAP_BRIGHTNESS[theme.mode];
+export const mapBrightness = MAP_BRIGHTNESS[mode];
 
 /** The thumb of a switch: light in both modes (the text colour would be black on the accent in the light one). */
 export const switchThumb = { on: isDark ? colors.text : colors.onPrimary, off: isDark ? colors.muted : colors.card };

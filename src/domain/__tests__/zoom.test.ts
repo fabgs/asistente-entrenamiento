@@ -1,4 +1,10 @@
-import { clampOffset, containSize, pageAfterSwipe, pinchOffset } from '../zoom';
+import { clampOffset, containSize, pageAfterSwipe, pinchOffset,
+  CENTERED,
+  coverRect,
+  dragFrame,
+  MAX_FRAME_ZOOM,
+  zoomFrame,
+} from '../zoom';
 
 describe('containSize', () => {
   it('fits a landscape photo to the width and a portrait one to the height', () => {
@@ -52,5 +58,42 @@ describe('pageAfterSwipe', () => {
   it('never goes past the first or the last photo', () => {
     expect(pageAfterSwipe(0, 3, 200, 900, 360)).toBe(0);
     expect(pageAfterSwipe(2, 3, -200, -900, 360)).toBe(2);
+  });
+});
+
+describe('the framing of the photo of a share image (1.6.0)', () => {
+  // A landscape photo of 4000 × 3000 in a story of 360 × 640: it fills the height, 853 wide.
+  const [W, H, BW, BH] = [4000, 3000, 360, 640];
+
+  it('fills the image, centred, and moves the cut part with the frame', () => {
+    const centred = coverRect(W, H, BW, BH, CENTERED);
+    expect(centred.height).toBeCloseTo(640);
+    expect(centred.width).toBeCloseTo(853.33, 1);
+    expect(centred.left).toBeCloseTo((360 - 853.33) / 2, 1);
+    expect(centred.top).toBeCloseTo(0);
+    expect(coverRect(W, H, BW, BH, { x: 0, y: 0.5, zoom: 1 }).left).toBeCloseTo(0);
+    expect(coverRect(W, H, BW, BH, { x: 1, y: 0.5, zoom: 1 }).left).toBeCloseTo(360 - 853.33, 1);
+    expect(coverRect(W, H, BW, BH, { x: 0.5, y: 0.5, zoom: 2 }).height).toBeCloseTo(1280);
+  });
+
+  it('drags the photo without letting its edges in', () => {
+    // 100 to the right from the middle: its left edge goes from -246,7 to -146,7.
+    const moved = dragFrame(CENTERED, 100, 0, W, H, BW, BH);
+    expect(coverRect(W, H, BW, BH, moved).left).toBeCloseTo((360 - 853.33) / 2 + 100, 1);
+    // Up and down there is nothing to cut: it stays.
+    expect(moved.y).toBe(0.5);
+    expect(dragFrame(CENTERED, 9999, 0, W, H, BW, BH).x).toBe(0);
+    expect(dragFrame(CENTERED, -9999, 0, W, H, BW, BH).x).toBe(1);
+  });
+
+  it('zooms around the middle, between 1 and 3', () => {
+    const start = dragFrame(CENTERED, 120, 0, W, H, BW, BH);
+    const before = coverRect(W, H, BW, BH, start);
+    const middleOfPhoto = (BW / 2 - before.left) / before.width;
+    const zoomed = zoomFrame(start, 2, W, H, BW, BH);
+    const after = coverRect(W, H, BW, BH, zoomed);
+    expect((BW / 2 - after.left) / after.width).toBeCloseTo(middleOfPhoto, 5);
+    expect(zoomFrame(start, 9, W, H, BW, BH).zoom).toBe(MAX_FRAME_ZOOM);
+    expect(zoomFrame(start, 0.2, W, H, BW, BH).zoom).toBe(1);
   });
 });

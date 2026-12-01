@@ -136,6 +136,77 @@ export function weekBefore(today: string): { from: string; to: string } {
   return { from: localDateString(monday), to: localDateString(sunday) };
 }
 
+/** Constancia (1.6.0): the whole weeks before this one that it shows and averages. */
+export const CONSTANCY_WEEKS = 8;
+
+export interface WeekRange {
+  from: string;
+  to: string;
+  /** This week, still going: shown, never averaged. */
+  current: boolean;
+}
+
+/**
+ * Constancia: `count` whole weeks before this one, oldest first, and this one so far. Weeks that ended
+ * before the first workout ever are left out, so a new user is not averaged against empty weeks.
+ */
+export function recentWeeks(today: string, firstWorkout: string | null, count = CONSTANCY_WEEKS): WeekRange[] {
+  const day = parseLocalDate(today);
+  const weeks: WeekRange[] = [];
+  for (let back = count; back >= 1; back--) {
+    const to = localDateString(dateOfWeekday(day, 7, back));
+    if (firstWorkout !== null && to < firstWorkout) continue;
+    weeks.push({ from: localDateString(dateOfWeekday(day, 1, back)), to, current: false });
+  }
+  weeks.push({ ...weekSoFar(today), current: true });
+  return weeks;
+}
+
+/** Work sets of an exercise on one day. */
+export interface DatedSets {
+  exerciseId: number;
+  date: string;
+  sets: number;
+}
+
+/** The sets of each week: the real ones, or a muscle's share of them (1 as primary, 0.5 as secondary). */
+export function setsPerWeek(
+  rows: readonly DatedSets[],
+  weeks: readonly WeekRange[],
+  musclesOf: ReadonlyMap<number, ExerciseMuscles>,
+  muscle?: Muscle,
+): number[] {
+  return weeks.map((week) => {
+    let total = 0;
+    for (const row of rows) {
+      if (row.date < week.from || row.date > week.to) continue;
+      if (muscle === undefined) total += row.sets;
+      else {
+        const muscles = musclesOf.get(row.exerciseId);
+        if (muscles) total += row.sets * setShare(muscles, muscle);
+      }
+    }
+    return total;
+  });
+}
+
+/**
+ * The average of the whole weeks (this one is still going) and its share of the plan. The plan is the
+ * one of now: the app does not keep how it was in the past.
+ */
+export function constancy(perWeek: readonly number[], weeks: readonly WeekRange[], planned: number): { weeks: number; average: number; share: number | null } {
+  const whole = perWeek.filter((_, i) => !weeks[i]?.current);
+  const average = whole.length > 0 ? whole.reduce((sum, v) => sum + v, 0) / whole.length : 0;
+  return { weeks: whole.length, average, share: planned > 0 && whole.length > 0 ? average / planned : null };
+}
+
+/** «Media de 8 semanas: 58 de 65 series · 89 %», or without a plan «Media de 8 semanas: 58 series». */
+export function formatConstancy(c: { weeks: number; average: number; share: number | null }, planned: number): string | null {
+  if (c.weeks === 0) return null;
+  const head = `Media de ${c.weeks === 1 ? '1 semana' : `${c.weeks} semanas`}: ${formatSetsOfPlan(c.average, planned, true)}`;
+  return c.share === null ? head : `${head} · ${formatNumber(c.share * 100, 0)} %`;
+}
+
 export type ExerciseSets = { exerciseId: number; sets: number };
 
 /** Real sets, not shared out between muscles: «34 de 65 series». */

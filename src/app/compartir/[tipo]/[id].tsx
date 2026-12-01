@@ -1,6 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+  useTapGesture,
+} from 'react-native-gesture-handler';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import { showSnackbar } from '@/components/Dialog';
 import { WalkStory, WorkoutStory, type StoryExercise, type StoryFigure, type StoryFormat, type StoryStyle } from '@/components/ShareCard';
@@ -21,6 +30,7 @@ import { walkMetric, walkSnapshot } from '@/domain/walkStats';
 import { useDb, useLoader } from '@/hooks/data';
 import { canLoadMapTiles } from '@/services/network';
 import { isOnPhone, photoUri } from '@/services/photos';
+import { CENTERED, dragFrame, zoomFrame, type PhotoFrame } from '@/domain/zoom';
 import { layoutSize, PORTRAIT_PX, saveViewToGallery, shareViewAsImage, SQUARE_PX, STICKER_PX, STORY_PX } from '@/services/shareImage';
 import { colors, radius, spacing } from '@/theme';
 
@@ -67,6 +77,11 @@ export default function ShareScreen() {
   const [look, setLook] = useState<StoryStyle | null>(null);
   const [format, setFormat] = useState<StoryFormat>('story');
   const [photoId, setPhotoId] = useState<number | null>(null);
+  const frame = useSharedValue<PhotoFrame>(CENTERED);
+  // A new photo, look or format starts centred.
+  useEffect(() => {
+    frame.set(CENTERED);
+  }, [frame, photoId, look, format]);
   // What is drawn and ready to capture: the map's tiles or the photo have loaded for this key.
   const [ready, setReady] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -141,7 +156,10 @@ export default function ShareScreen() {
       const slot = slotId === null ? null : await getSlot(db, slotId);
       if (slot) slots.push(slot);
     }
-    const volume = slots.reduce((sum, slot) => sum + volumeOf(sets.filter((s) => s.slotId === slot.id), slot.exercisePair), 0);
+    const volume = slots.reduce(
+      (sum, slot) => (slot.unit === 'seconds' ? sum : sum + volumeOf(sets.filter((s) => s.slotId === slot.id), slot.exercisePair)),
+      0,
+    );
     return {
       kind: 'workout' as const,
       photos,
@@ -195,7 +213,8 @@ export default function ShareScreen() {
   const drawKey = `${shownLook}:${format}:${shownLook === 'foto' ? photo?.id : ''}`;
   const waiting = (shownLook === 'mapa' || shownLook === 'foto') && ready !== drawKey;
   const markReady = () => setReady(drawKey);
-  const storyPhoto = shownLook === 'foto' && photo ? { uri: photoUri(photo.file) } : null;
+
+  const storyPhoto = shownLook === 'foto' && photo ? { uri: photoUri(photo.file), width: photo.width, height: photo.height, frame } : null;
   const fileName = `entreno-${tipo}-${sessionId}`;
 
   const run = async (action: 'save' | 'share') => {
@@ -236,6 +255,51 @@ export default function ShareScreen() {
   );
 
   const preview = { width: size.width * scale, height: size.height * scale };
+  const framing = (
+    <View style={[styles.preview, preview]}>
+      {sticker ? <Checkerboard {...preview} /> : null}
+      <View style={{ width: size.width, height: size.height, transform: [{ scale }], transformOrigin: 'top left' }}>
+        {data.kind === 'walk' ? (
+          <WalkStory
+            key={drawKey}
+            ref={card}
+            width={size.width}
+            look={shownLook}
+            format={format}
+            title={shownTitle}
+            subtitle={data.subtitle}
+            segments={data.segments}
+            figures={data.figures}
+            photo={storyPhoto}
+            onMapReady={markReady}
+            onPhotoReady={markReady}
+          />
+        ) : (
+          <WorkoutStory
+            key={drawKey}
+            ref={card}
+            width={size.width}
+            look={shownLook}
+            format={format}
+            title={shownTitle}
+            subtitle={data.subtitle}
+            figures={data.figures}
+            exercises={data.exercises}
+            photo={storyPhoto}
+            onPhotoReady={markReady}
+          />
+        )}
+      </View>
+      {busy || waiting ? (
+        <View style={styles.preparing}>
+          <ActivityIndicator color={colors.primary} />
+          <AppText variant="caption" style={{ color: colors.text }}>
+            {busy ? 'Preparando la imagen…' : shownLook === 'foto' ? 'Cargando la foto…' : 'Cargando el mapa…'}
+          </AppText>
+        </View>
+      ) : null}
+    </View>
+  );
   return (
     <Screen footer={footer}>
       <TextField
@@ -270,49 +334,18 @@ export default function ShareScreen() {
       ) : null}
 
       <View style={{ gap: spacing.sm }}>
-        <View style={[styles.preview, preview]}>
-          {sticker ? <Checkerboard {...preview} /> : null}
-          <View style={{ width: size.width, height: size.height, transform: [{ scale }], transformOrigin: 'top left' }}>
-            {data.kind === 'walk' ? (
-              <WalkStory
-                key={drawKey}
-                ref={card}
-                width={size.width}
-                look={shownLook}
-                format={format}
-                title={shownTitle}
-                subtitle={data.subtitle}
-                segments={data.segments}
-                figures={data.figures}
-                photo={storyPhoto}
-                onMapReady={markReady}
-                onPhotoReady={markReady}
-              />
-            ) : (
-              <WorkoutStory
-                key={drawKey}
-                ref={card}
-                width={size.width}
-                look={shownLook}
-                format={format}
-                title={shownTitle}
-                subtitle={data.subtitle}
-                figures={data.figures}
-                exercises={data.exercises}
-                photo={storyPhoto}
-                onPhotoReady={markReady}
-              />
-            )}
-          </View>
-          {busy || waiting ? (
-            <View style={styles.preparing}>
-              <ActivityIndicator color={colors.primary} />
-              <AppText variant="caption" style={{ color: colors.text }}>
-                {busy ? 'Preparando la imagen…' : shownLook === 'foto' ? 'Cargando la foto…' : 'Cargando el mapa…'}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
+        {storyPhoto ? (
+          <PhotoFraming frame={frame} photo={storyPhoto} box={size} scale={scale}>
+            {framing}
+          </PhotoFraming>
+        ) : (
+          framing
+        )}
+        {storyPhoto ? (
+          <AppText variant="caption" style={{ textAlign: 'center' }}>
+            Arrastra la foto para encuadrarla, pellízcala para acercarla y toca dos veces para centrarla
+          </AppText>
+        ) : null}
         {sticker ? (
           <AppText variant="caption" style={{ textAlign: 'center' }}>
             Para ponerla encima de una foto, añádela como pegatina desde la galería
@@ -320,6 +353,64 @@ export default function ShareScreen() {
         ) : null}
       </View>
     </Screen>
+  );
+}
+
+/**
+ * «Foto» (1.6.0): the fingers on the preview move and zoom the photo inside the image, in units of the
+ * image (the preview is scaled down); two taps centre it again. The frame is a shared value, so the
+ * photo follows on the UI thread and the capture takes it where it is.
+ */
+function PhotoFraming({
+  frame,
+  photo,
+  box,
+  scale,
+  children,
+}: {
+  frame: SharedValue<PhotoFrame>;
+  photo: { width: number; height: number };
+  box: { width: number; height: number };
+  scale: number;
+  children: ReactNode;
+}) {
+  const start = useSharedValue<PhotoFrame>(CENTERED);
+  const { width: pw, height: ph } = photo;
+  const pan = usePanGesture({
+    maxPointers: 1,
+    minDistance: 4,
+    onActivate: () => {
+      'worklet';
+      start.set(frame.get());
+    },
+    onUpdate: (e) => {
+      'worklet';
+      frame.set(dragFrame(start.get(), e.translationX / scale, e.translationY / scale, pw, ph, box.width, box.height));
+    },
+  });
+  const pinch = usePinchGesture({
+    onActivate: () => {
+      'worklet';
+      start.set(frame.get());
+    },
+    onUpdate: (e) => {
+      'worklet';
+      frame.set(zoomFrame(start.get(), start.get().zoom * e.scale, pw, ph, box.width, box.height));
+    },
+  });
+  const recentre = useTapGesture({
+    numberOfTaps: 2,
+    onActivate: () => {
+      'worklet';
+      frame.set(CENTERED);
+    },
+  });
+  const gestures = useSimultaneousGestures(pinch, pan, recentre);
+  // The app has no gesture root of its own (only the photo viewer does): without one, nothing arrives.
+  return (
+    <GestureHandlerRootView>
+      <GestureDetector gesture={gestures}>{children}</GestureDetector>
+    </GestureHandlerRootView>
   );
 }
 

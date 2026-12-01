@@ -4,7 +4,8 @@ import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
-import { Appearance, View } from 'react-native';
+import { View } from 'react-native';
+import { SystemModeFollower } from '@/components/Appearance';
 import { CopySync, offerNewerCopy } from '@/components/CopySync';
 import { DatePickerHost } from '@/components/DatePicker';
 import { DialogHost, showSnackbar, SnackbarHost } from '@/components/Dialog';
@@ -29,12 +30,10 @@ import { recoverPendingPhotos } from '@/services/photos';
 import { DATABASE, keyPragma, prepareDatabase } from '@/services/secureDatabase';
 import { consumeThemeReturn } from '@/services/themePreference';
 import { restoreWorkoutInProgress } from '@/services/workoutInProgress';
-import { colors, headerOptions, isDark, navigationTheme, theme } from '@/theme';
+import { colors, headerOptions, isDark, navigationTheme } from '@/theme';
 
 configureNotificationHandler();
-// What Android draws itself in the mode chosen in Ajustes: the date and time pickers, and the
-// window behind the screens while one slides over another.
-Appearance.setColorScheme(theme.mode);
+// The system's own colour scheme follows the theme from src/theme.ts; this is the window behind the screens.
 void SystemUI.setBackgroundColorAsync(colors.bg);
 
 async function initDatabase(db: SQLiteDatabase, key: string | null) {
@@ -59,8 +58,9 @@ function Bootstrap() {
   useEffect(() => {
     (async () => {
       await ensureChannels();
-      // The app restarted to apply a theme: back to where it was chosen.
-      if (consumeThemeReturn()) router.navigate('/ajustes');
+      // The app restarted for its theme: back to Ajustes, where it was chosen, or to the tab it was on.
+      const back = consumeThemeReturn();
+      if (back) router.navigate(back as Href);
       if (!(await getPermissionState()).notifications) await requestNotificationPermission();
       await rescheduleDailyReminders(db);
       await restoreWorkoutInProgress(db);
@@ -109,6 +109,7 @@ export default function RootLayout() {
       <SQLiteProvider databaseName={DATABASE} onInit={(db) => initDatabase(db, key)}>
         <Bootstrap />
         <CopySync />
+        <SystemModeFollower />
         <Stack
           // iOS (1.5.6): only the arrow on the back button, as in iOS 26, never the name of the
           // screen before (the tabs had none and showed «(tabs)»).

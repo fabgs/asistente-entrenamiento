@@ -1,7 +1,11 @@
 import type { TrackSample } from '../gps';
+import { volumeOf } from '../progress';
 import {
   exerciseBest,
+  formatLifted,
   formatRecordDate,
+  liftedFigure,
+  liftedKg,
   longestWalkText,
   recordOf,
   recordReading,
@@ -11,6 +15,7 @@ import {
   walkRecords,
   workoutsPerWeek,
   type ExerciseBest,
+  type LiftedSet,
   type RecordSet,
   type WalkRow,
 } from '../records';
@@ -65,6 +70,47 @@ describe('exerciseBest', () => {
       'seconds',
     );
     expect(usualUnit([])).toBe('reps');
+  });
+});
+
+describe('liftedKg', () => {
+  const lifted = (weightKg: number | null, reps: number, over: Partial<LiftedSet> = {}): LiftedSet => ({
+    unit: 'reps',
+    weightKg,
+    reps,
+    pair: false,
+    ...over,
+  });
+
+  it('adds load × reps of every set', () => {
+    expect(liftedKg([lifted(60, 10), lifted(60, 8), lifted(37.5, 12)])).toBe(600 + 480 + 450);
+    expect(liftedKg([])).toBe(0);
+  });
+
+  it('counts both dumbbells of a pair, as the summary of a workout does', () => {
+    expect(liftedKg([lifted(10, 12, { pair: true })])).toBe(volumeOf([{ weightKg: 10, reps: 12 }], true));
+    expect(liftedKg([lifted(10, 12, { pair: true })])).toBe(240);
+  });
+
+  it('only counts the added load of a bodyweight exercise, steps as reps and never a hold', () => {
+    // Pull-ups without added load, and with 15 kg.
+    expect(liftedKg([lifted(null, 10), lifted(0, 10), lifted(15, 6)])).toBe(90);
+    // Walking lunges: 20 steps with two 10 kg dumbbells.
+    expect(liftedKg([lifted(10, 20, { unit: 'steps', pair: true })])).toBe(400);
+    // A loaded plank of 60 s.
+    expect(liftedKg([lifted(20, 60, { unit: 'seconds' })])).toBe(0);
+  });
+});
+
+describe('liftedFigure', () => {
+  it('says kilos under a tonne and tonnes above, with a decimal while it fits', () => {
+    expect(liftedFigure(0)).toEqual({ value: '0', unit: 'kg' });
+    expect(liftedFigure(850.4)).toEqual({ value: '850', unit: 'kg' });
+    expect(liftedFigure(999.6)).toEqual({ value: '1', unit: 't' });
+    expect(liftedFigure(12_345)).toEqual({ value: '12,3', unit: 't' });
+    expect(liftedFigure(99_960)).toEqual({ value: '100', unit: 't' });
+    expect(liftedFigure(1_234_567)).toEqual({ value: '1235', unit: 't' });
+    expect(formatLifted(312_400)).toBe('312 t');
   });
 });
 

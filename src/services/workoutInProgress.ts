@@ -20,7 +20,8 @@ export function describeNext(next: NextStep, slots: Slot[], finishedLabel = 'Rut
   if (!slot) return next.kind === 'next_set' ? `Serie ${next.setNumber}` : 'Siguiente ejercicio';
   if (next.kind === 'next_exercise') return `Siguiente ejercicio: ${slot.exerciseName} · ${loadOf(slot)}`;
   const which = next.setNumber > slot.sets ? 'Serie extra' : `Serie ${next.setNumber} de ${slot.sets}`;
-  return `${which} · ${slot.exerciseName} · ${loadOf(slot)}`;
+  // The exercise first: what a narrow place (the Live Activity of iOS) must not cut (1.6.0).
+  return `${slot.exerciseName} · ${which} · ${loadOf(slot)}`;
 }
 
 /**

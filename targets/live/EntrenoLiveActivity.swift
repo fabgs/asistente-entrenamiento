@@ -33,11 +33,9 @@ struct EntrenoLiveActivity: Widget {
             .padding(.leading, 6)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          TimerText(state: context.state, stale: context.isStale)
+          SizedTimer(state: context.state, stale: context.isStale)
             .font(.title2.weight(.semibold))
             .monospacedDigit()
-            .multilineTextAlignment(.trailing)
-            .frame(maxWidth: 120, alignment: .trailing)
             .padding(.trailing, 6)
         }
         DynamicIslandExpandedRegion(.center) {
@@ -100,12 +98,10 @@ private struct LockScreenView: View {
       }
       Spacer(minLength: 8)
       VStack(alignment: .trailing, spacing: 2) {
-        TimerText(state: state, stale: stale)
+        SizedTimer(state: state, stale: stale)
           .font(.system(size: 34, weight: .bold, design: .rounded))
           .monospacedDigit()
           .foregroundStyle(.white)
-          .multilineTextAlignment(.trailing)
-          .frame(maxWidth: 150, alignment: .trailing)
         if let metric = state.metric {
           Text(metric)
             .font(.headline)
@@ -116,6 +112,43 @@ private struct LockScreenView: View {
     }
     .padding(.horizontal, 18)
     .padding(.vertical, 14)
+  }
+}
+
+/**
+ * The time in a box as wide as what it will show (1.6.0). iOS's own timer text takes all the width it is
+ * offered, and in a column of 150 pt it cut the title short («Día 1: Torso (E…»): a hidden template of
+ * the same font («8:88», «88:88», «8:88:88») sizes the box and the timer is drawn over it.
+ */
+private struct SizedTimer: View {
+  let state: EntrenoActivityAttributes.ContentState
+  let stale: Bool
+
+  var body: some View {
+    Text(timerTemplate(state: state, stale: stale))
+      .lineLimit(1)
+      .hidden()
+      .overlay(alignment: .trailing) {
+        TimerText(state: state, stale: stale)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .multilineTextAlignment(.trailing)
+      }
+  }
+}
+
+/** What the timer will look like at its widest while this view is shown. */
+private func timerTemplate(state: EntrenoActivityAttributes.ContentState, stale: Bool) -> String {
+  let date = Date(timeIntervalSince1970: state.date)
+  switch state.mode {
+  case "countdown":
+    let left = stale ? 0 : date.timeIntervalSinceNow
+    return left >= 3600 ? "8:88:88" : (left >= 600 ? "88:88" : "8:88")
+  case "elapsed":
+    // The view is not redrawn every second: from 50 minutes on, room for the hours.
+    return -date.timeIntervalSinceNow >= 3000 ? "8:88:88" : "88:88"
+  default:
+    return state.still ?? ""
   }
 }
 

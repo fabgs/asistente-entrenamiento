@@ -77,6 +77,42 @@ export function workoutsPerWeek(count: number, year: string, firstEver: string, 
   return count / weeks;
 }
 
+/** A work set, as the kilos moved need it. */
+export interface LiftedSet {
+  unit: RepUnit;
+  weightKg: number | null;
+  reps: number;
+  /** Two dumbbells of `weightKg` each («2 × 10 kg»). */
+  pair: boolean;
+}
+
+/**
+ * The kilos moved (1.6.0, PLAN.md §6.6): the volume of every workout added up, with the rules of its
+ * summary (volumeOf): load × reps of the work sets, both dumbbells of a pair, and the reps as they are
+ * entered (10 per side are 10). Steps count as reps; holds in seconds do not. A bodyweight exercise only
+ * counts its added load, so pull-ups without it add nothing (decided with the user).
+ */
+export function liftedKg(sets: readonly LiftedSet[]): number {
+  let total = 0;
+  for (const set of sets) {
+    if (set.unit === 'seconds' || !set.weightKg || set.weightKg < 0) continue;
+    total += set.weightKg * set.reps * (set.pair ? 2 : 1);
+  }
+  return total;
+}
+
+/** The kilos moved as a figure: «850 kg», «12,3 t», «1235 t». */
+export function liftedFigure(kg: number): { value: string; unit: string } {
+  if (Math.round(kg) < 1000) return { value: formatNumber(kg, 0), unit: 'kg' };
+  const tonnes = kg / 1000;
+  return { value: formatNumber(tonnes, tonnes < 99.95 ? 1 : 0), unit: 't' };
+}
+
+export function formatLifted(kg: number): string {
+  const { value, unit } = liftedFigure(kg);
+  return `${value}${NBSP}${unit}`;
+}
+
 /** A finished GPS walk, with the key of its activity (cardioKey) to group the same one. */
 export interface WalkRow {
   id: number;

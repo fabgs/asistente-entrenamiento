@@ -16,13 +16,15 @@ import {
   HeaderButton,
   IconButton,
   ListGroup,
+  ListRow,
   Loading,
   ROW_ICON_INSET,
+  RowIcon,
   Screen,
   Section,
   SwitchRow,
 } from '@/components/ui';
-import { allExerciseMuscles } from '@/db/repositories/muscles';
+import { allExerciseMuscles, loadPlanWarnings } from '@/db/repositories/muscles';
 import {
   archiveRoutine,
   getRoutine,
@@ -34,6 +36,7 @@ import {
   type Slot,
 } from '@/db/repositories/routines';
 import type { ExerciseMuscles } from '@/domain/muscles';
+import { planWarningText } from '@/domain/planWarnings';
 import type { IsoWeekday } from '@/domain/types';
 import { useDb, useLoader } from '@/hooks/data';
 import { queueWrite, reschedule, useSavedAtOnce } from '@/hooks/editing';
@@ -47,7 +50,10 @@ export default function RoutineEditorScreen() {
   const [sorting, setSorting] = useState(false);
   const { data, reload } = useLoader(async (db) => {
     const routine = await getRoutine(db, routineId);
-    return routine ? { routine, slots: await listSlots(db, routineId), muscles: await allExerciseMuscles(db) } : null;
+    if (!routine) return null;
+    // Avisos del plan (1.6.0): those of the whole week that this routine is part of.
+    const warnings = (await loadPlanWarnings(db)).filter((w) => w.routineIds.includes(routineId));
+    return { routine, slots: await listSlots(db, routineId), muscles: await allExerciseMuscles(db), warnings };
   });
   const [days, setDays] = useSavedAtOnce<IsoWeekday[]>(data?.routine.weekdays ?? [], async (next) => {
     await setRoutineWeekdays(db, routineId, next);
@@ -191,6 +197,28 @@ export default function RoutineEditorScreen() {
           )}
         </ListGroup>
       </Section>
+
+      {data.warnings.length > 0 && !ordering ? (
+        <Section label="Avisos del plan">
+          <ListGroup inset={ROW_ICON_INSET}>
+            {data.warnings.map((w) => {
+              const { title, detail } = planWarningText(w);
+              return (
+                <ListRow
+                  key={title}
+                  left={<RowIcon name="alert-outline" color={colors.warning} />}
+                  title={title}
+                  subtitle={
+                    <AppText variant="secondary">{detail}</AppText>
+                  }
+                  chevron={false}
+                />
+              );
+            })}
+          </ListGroup>
+          <AppText variant="caption">De toda la semana: las rutinas, sus días y el cardio.</AppText>
+        </Section>
+      ) : null}
     </Screen>
   );
 }

@@ -1,4 +1,8 @@
-import { looseSlotIds as loose, nextPendingSlot, nextStep, setsDone, slotToOpen } from '../workoutMachine';
+import { looseSlotIds as loose, nextPendingSlot, nextStep, setsDone, slotToOpen,
+  extraSlotIds,
+  parseWeightToday,
+  withWeightToday,
+} from '../workoutMachine';
 
 const slots = [
   { slotId: 1, sets: 2 },
@@ -103,5 +107,31 @@ describe('looseSlotIds', () => {
     expect(nextStep(planned(loose(back, null)), back, [], 2)).toEqual({ kind: 'next_exercise', slotId: 1 });
     const all = [...a3, set(2), set(2)];
     expect(nextStep(planned(loose(all, null)), all, [], 2)).toEqual({ kind: 'finished' });
+  });
+});
+
+describe('«Hacer otra cosa» (1.6.0)', () => {
+  it('reads the weights only for today, and nothing from anything else', () => {
+    expect(parseWeightToday('{"12":30,"7":null}')).toEqual({ 12: 30, 7: null });
+    for (const bad of [null, undefined, '', '[]', 'nope', '{"x":3}', '{"4":-1}', '{"4":"9"}']) expect(parseWeightToday(bad)).toEqual({});
+  });
+
+  it('puts the weight of today in place and keeps that of the slot', () => {
+    const slots = [
+      { id: 1, weightKg: 40 },
+      { id: 2, weightKg: null },
+    ];
+    expect(withWeightToday(slots, { 1: 35, 2: 10 })).toEqual([
+      { id: 1, weightKg: 35, todayOnly: true, routineWeightKg: 40 },
+      { id: 2, weightKg: 10, todayOnly: true, routineWeightKg: null },
+    ]);
+    expect(withWeightToday(slots, {})).toEqual(slots);
+  });
+
+  it('adds after the routine the exercises of today with sets, and the one in course', () => {
+    const sets = [{ slotId: 9 }, { slotId: 1 }, { slotId: 9 }, { slotId: null }];
+    expect(extraSlotIds([1, 2, 3], sets, 5)).toEqual([9, 5]);
+    expect(extraSlotIds([1, 2, 3], sets, 2)).toEqual([9]);
+    expect(extraSlotIds([1, 2, 3], [], null)).toEqual([]);
   });
 });

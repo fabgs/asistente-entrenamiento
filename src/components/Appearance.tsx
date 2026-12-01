@@ -1,25 +1,40 @@
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { usePathname } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Appearance, AppState, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
-import { ACCENTS, buildColors, THEME_MODES, themeLabel, type Palette, type ThemePreference } from '@/domain/palette';
-import { applyTheme } from '@/services/themePreference';
-import { colors, radius, spacing, theme } from '@/theme';
+import { getActiveCardioSession } from '@/db/repositories/cardioSessions';
+import { getActiveSession } from '@/db/repositories/sessions';
+import {
+  ACCENTS,
+  buildColors,
+  resolveMode,
+  shouldFollowSystem,
+  THEME_MODES,
+  themeLabel,
+  type Palette,
+  type ThemePreference,
+} from '@/domain/palette';
+import { useDb } from '@/hooks/data';
+import { applyTheme, restartForSystemMode } from '@/services/themePreference';
+import { colors, mode, radius, spacing, theme } from '@/theme';
 import { Sheet } from './Sheet';
 import { AppText, Button, Icon, ListGroup, ListRow, Section, Segmented } from './ui';
 
 const SWATCH = 48;
 
 /**
- * Ajustes → Apariencia (PLAN.md §8, 1.4.10): the mode (dark or light) and the accent. Every colour
- * is read once when the app starts, so the choice is made on samples and a small preview and
- * «Aplicar» restarts the app. Not while a workout or a cardio session is in progress.
+ * Ajustes → Apariencia (PLAN.md §8, 1.4.10): the mode (dark, light or the phone's, 1.6.0) and the
+ * accent. Every colour is read once when the app starts, so the choice is made on samples and a small
+ * preview and «Aplicar» restarts the app. Not while a workout or a cardio session is in progress.
  */
 export function AppearanceSection({ busy }: { busy: boolean }) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<ThemePreference>(theme);
   const [applying, setApplying] = useState(false);
   const changed = choice.mode !== theme.mode || choice.accent !== theme.accent;
+  // «Sistema» shows the mode the app is in now: while a fixed mode is in force, the phone's is not known.
+  const shown = resolveMode(choice.mode, mode);
   const close = () => {
     setOpen(false);
     setChoice(theme);
@@ -37,7 +52,7 @@ export function AppearanceSection({ busy }: { busy: boolean }) {
           <View style={styles.swatches} accessibilityRole="radiogroup">
             {ACCENTS.map((accent) => {
               const on = accent.key === choice.accent;
-              const tone = buildColors({ mode: choice.mode, accent: accent.key });
+              const tone = buildColors({ mode: shown, accent: accent.key });
               return (
                 <Pressable
                   key={accent.key}
@@ -63,9 +78,13 @@ export function AppearanceSection({ busy }: { busy: boolean }) {
             })}
           </View>
         </View>
-        <ThemePreview palette={buildColors(choice)} light={choice.mode === 'light'} />
+        <ThemePreview palette={buildColors({ mode: shown, accent: choice.accent })} light={shown === 'light'} />
         <AppText variant="caption" style={{ textAlign: 'center' }}>
-          {busy ? 'Termina el entreno o el cardio en curso para cambiarlo.' : 'La app se reinicia un momento.'}
+          {busy
+            ? 'Termina el entreno o el cardio en curso para cambiarlo.'
+            : choice.mode === 'system'
+              ? 'Claro u oscuro, como el móvil; si el móvil cambia, la app lo sigue al volver a ella. La app se reinicia un momento.'
+              : 'La app se reinicia un momento.'}
         </AppText>
         <Button
           size="lg"
@@ -79,6 +98,41 @@ export function AppearanceSection({ busy }: { busy: boolean }) {
       </Sheet>
     </Section>
   );
+}
+
+/**
+ * «Sistema» (1.6.0): mounted once at the root. When the app comes back to the foreground and the phone
+ * changed its mode, it restarts to take it (shouldFollowSystem: only on a tab, nothing in progress).
+ */
+export function SystemModeFollower() {
+  const db = useDb();
+  const pathname = usePathname();
+  const where = useRef(pathname);
+  useEffect(() => {
+    where.current = pathname;
+  }, [pathname]);
+
+  useEffect(() => {
+    if (theme.mode !== 'system') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sub = AppState.addEventListener('change', (state) => {
+      clearTimeout(timer);
+      if (state !== 'active') return;
+      // A moment after coming back: iOS flips the mode while it takes the snapshots for the app switcher.
+      timer = setTimeout(async () => {
+        if (AppState.currentState !== 'active') return;
+        const at = { choice: theme.mode, startedAs: mode, system: Appearance.getColorScheme(), pathname: where.current, busy: false };
+        if (!shouldFollowSystem(at)) return;
+        const busy = (await getActiveSession(db)) !== null || (await getActiveCardioSession(db)) !== null;
+        if (shouldFollowSystem({ ...at, busy, pathname: where.current })) await restartForSystemMode(where.current);
+      }, 500);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [db]);
+  return null;
 }
 
 /**

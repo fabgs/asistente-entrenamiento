@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
-import { Children, Fragment, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, Fragment, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -87,9 +87,19 @@ export function Screen({
 }) {
   // KeyboardAvoidingView compares its own position (measured from under the header) with the
   // keyboard's (measured from the top of the screen): without the header height it falls short and
-  // the keyboard covers the bottom of the footer.
+  // the keyboard covers the bottom of the footer. iOS (1.6.1): under the see-through header the
+  // screen starts at the top of the window instead, so where it starts is measured.
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
-  const content = [styles.screen, { gap: tight ? spacing.lg : spacing.xl }, footer ? { paddingBottom: spacing.lg } : null];
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const [top, setTop] = useState<number>();
+  const content = [
+    styles.screen,
+    { gap: tight ? spacing.lg : spacing.xl },
+    footer ? { paddingBottom: spacing.lg } : null,
+    // iOS (1.6.1): content as tall as the screen plus the header's and the tab bar's insets would
+    // scroll that much even when short.
+    IOS && scroll ? { flexGrow: 0 } : null,
+  ];
   const body = scroll ? (
     // iOS (1.5.6): the scroll keeps its content clear of the floating tab bar and the home indicator.
     <ScrollView
@@ -104,10 +114,12 @@ export function Screen({
   );
   if (!footer) return body;
   return (
-    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1, backgroundColor: colors.bg }}>
-      {body}
-      {footer}
-    </KeyboardAvoidingView>
+    <View ref={frame} style={{ flex: 1 }} onLayout={IOS ? () => frame.current?.measureInWindow((_x, y) => setTop(y)) : undefined}>
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top ?? headerHeight} style={{ flex: 1, backgroundColor: colors.bg }}>
+        {body}
+        {footer}
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 

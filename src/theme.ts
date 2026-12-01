@@ -1,5 +1,5 @@
 import { DarkTheme, DefaultTheme } from 'expo-router';
-import { Appearance, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { Appearance, Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { buildColors, MAP_BRIGHTNESS, resolveMode, type Palette, type ThemeMode } from '@/domain/palette';
 import { readThemePreference } from '@/services/themePreference';
 
@@ -125,9 +125,17 @@ export const navigationTheme = {
   },
 };
 
-/** Header of every stack screen and tab: the colour of the screen, without a shadow. */
+/** A header in the colour of the screen: Android's, and on iOS that of screens that are not a scroll (maps, photos, the walk). */
+export const solidHeader = { headerStyle: { backgroundColor: colors.bg } } as const;
+
+/**
+ * Header of every stack screen and tab, without a shadow. iOS (1.6.1): with no colour of its own,
+ * iOS 26 draws its see-through bar and blurs the content that scrolls under it (`Screen` scrolls
+ * with `contentInsetAdjustmentBehavior`, so nothing starts hidden); before iOS 26 it takes the
+ * colour of the screen from the navigation theme. Android keeps the colour of the screen.
+ */
 export const headerOptions = {
-  headerStyle: { backgroundColor: colors.bg },
+  ...(Platform.OS === 'ios' ? {} : solidHeader),
   headerShadowVisible: false,
   headerTintColor: colors.text,
   headerTitleStyle: { fontSize: type.headerTitle.fontSize, fontWeight: type.headerTitle.fontWeight },

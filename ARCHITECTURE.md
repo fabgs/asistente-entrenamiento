@@ -4,9 +4,9 @@ Documentación técnica de la app: capas, pantallas y navegación, base de datos
 
 | | |
 |---|---|
-| Versión de la app | **1.6.0** (`versionCode` 31, `buildNumber` 31 en iOS, [app.json](app.json)) |
-| Esquema de la BD | **18** (`PRAGMA user_version`, 18 migraciones) |
-| Revisado | 2026-12-01, versión 1.6.0 (kilos movidos, tema «Sistema», Constancia, Avisos del plan, «Hacer otra cosa» con `workout_session.weight_today` y la migración 18, encuadre de la foto, `fontScale` en `configChanges` y el reloj de la Actividad en directo a su tamaño). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
+| Versión de la app | **1.6.1** (`versionCode` 32, `buildNumber` 32 en iOS, [app.json](app.json)) |
+| Esquema de la BD | **19** (`PRAGMA user_version`, 19 migraciones) |
+| Revisado | 2026-12-01, versión 1.6.1 (la cabecera transparente de iOS 26 con `headerOptions` y `solidHeader`, `Screen` con su margen del teclado medido, el selector de Historial dentro de la lista, y los músculos de exercemus con la migración 19). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
 
 **Índice**: [1. Capas](#1-resumen-y-capas) · [2. Pantallas](#2-pantallas) · [3. Mapa de navegación](#3-mapa-de-navegación) · [4. Base de datos](#4-base-de-datos) · [5. Flujos](#5-flujos-principales) · [6. Segundo plano y nativo](#6-segundo-plano-y-nativo) · [7. Mantener este documento](#7-cómo-mantener-este-documento)
 
@@ -21,7 +21,7 @@ App Android personal (un usuario, sin servidor) para entrenar fuerza con progres
 | Pieza | Qué se usa |
 |---|---|
 | Framework | Expo SDK 58 · React Native 0.88 · React 19.3 · TypeScript estricto · React Compiler (`experiments.reactCompiler`) |
-| Navegación | `expo-router` (rutas en `src/app/`, `typedRoutes`): un `Stack` raíz con las pestañas dentro. En Android, las pestañas JS (`expo-router/js-tabs`) con su cabecera; en iOS (1.5.6), las nativas (`expo-router/native-tabs`, la píldora de cristal de iOS 26) y, en cada pestaña, un `Stack` de una pantalla para tener cabecera nativa ([TabStack.tsx](src/components/TabStack.tsx)) |
+| Navegación | `expo-router` (rutas en `src/app/`, `typedRoutes`): un `Stack` raíz con las pestañas dentro. En Android, las pestañas JS (`expo-router/js-tabs`); en iOS (1.5.6), las nativas (`expo-router/native-tabs`, la píldora de cristal de iOS 26). En las dos, cada pestaña es un `Stack` de una pantalla para tener cabecera nativa ([TabStack.tsx](src/components/TabStack.tsx)) |
 | Datos | `expo-sqlite` con **SQLCipher** y SQL escrito a mano; migraciones con `PRAGMA user_version` |
 | Avisos | `expo-notifications` (solo locales: `DATE` con `alarmClock` y `WEEKLY`) + módulo nativo propio `modules/rest-timer` |
 | GPS | `expo-location` + `expo-task-manager` (servicio en primer plano); en los sprints, además, el GPS del chip con un oyente propio en `modules/rest-timer` (1.5.2) |
@@ -124,6 +124,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | `Sheet` | [Sheet.tsx](src/components/Sheet.tsx) | Hoja inferior sin campos de texto. |
 | `BottomBar` con `actionKey` | [ui.tsx](src/components/ui.tsx) | Acción principal fija abajo; ignora toques 600 ms al cambiar (doble toque). |
 | `layers.ts` | [layers.ts](src/components/layers.ts) | Altura de la barra inferior y de las pestañas, para colocar el Snackbar encima. |
+| `headerOptions` / `solidHeader` | [theme.ts](src/theme.ts) | Cabecera de todas las pantallas. En iOS (1.6.1) sin color propio: la transparente de iOS 26, que desenfoca lo que pasa por debajo; por eso toda pantalla es un scroll con `contentInsetAdjustmentBehavior="automatic"` (`Screen`, y las `SectionList` de Historial y Pesajes), que empieza bajo la cabecera y acaba sobre la barra de pestañas. Las que no son un scroll (`cardio-sesion`, `ruta`, `recta`, `mapa-calor`, `foto`) llevan `solidHeader` en [_layout.tsx](src/app/_layout.tsx). Bajo la transparente la pantalla empieza arriba del todo: `Screen` con `footer` mide dónde empieza (`measureInWindow`) para el margen del teclado. Android: siempre `solidHeader`. |
 
 ### 1.6 Inventario de módulos
 
@@ -164,7 +165,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [diet.ts](src/domain/diet.ts) | La dieta de un día (1.5.1): de qué plan sale cada comida (`DietSource`, `mealSources`, `overridesOf`), cambiar el plan sin tocar lo marcado (`switchDayPlan`, `dayPlan`), el día frente a su plan (`dayProgress`) y sus textos (`dietLine`, `mealsLine`, `keptMealsLine`, `eatenLine`) |
 | [bodyProfile.ts](src/domain/bodyProfile.ts) | Objetivo Perder/Mantener/Ganar ↔ `deficit_kcal`, niveles de actividad, qué falta del perfil |
 | [schedule.ts](src/domain/schedule.ts) | Días ISO, fechas locales, `buildDailyMessage`, `isoToExpoWeekday`, frase de ánimo |
-| [muscles.ts](src/domain/muscles.ts) | 18 músculos, series por músculo (1 / 0,5), niveles, `CATALOG_MUSCLES`, búsqueda por músculo, patrón de movimiento; «Últimos días»: `lastWorkedPerMuscle`, `recencyLevel`, `calendarDaysBetween`, `formatDaysAgo`; Constancia (1.6.0): `recentWeeks`, `setsPerWeek`, `constancy`, `formatConstancy` |
+| [muscles.ts](src/domain/muscles.ts) | 18 músculos, series por músculo (1 / 0,5), niveles, `CATALOG_MUSCLES` y `CATALOG_MUSCLE_FIXES` (1.6.1, exercemus), búsqueda por músculo, patrón de movimiento; «Últimos días»: `lastWorkedPerMuscle`, `recencyLevel`, `calendarDaysBetween`, `formatDaysAgo`; Constancia (1.6.0): `recentWeeks`, `setsPerWeek`, `constancy`, `formatConstancy` |
 | [planWarnings.ts](src/domain/planWarnings.ts) | Avisos del plan (1.6.0): un músculo trabajado un solo día (`TRAINED_DAY_SETS`) y sprints el día después de isquios (`planWarnings`, `planWarningText`, `isSprint`) |
 | [workoutTimes.ts](src/domain/workoutTimes.ts) | Tiempos del entreno: serie, descanso real (`restsOf`), atípicos, medianas frente al plan (`restStats`, `sessionTimes`, `exerciseTimes`, `exerciseRestAcross`), duración de una rutina (`workoutDuration`) |
 | [records.ts](src/domain/records.ts) | Récords: mejor serie de un ejercicio en su unidad (`exerciseBest`, `recordReading`), entrenos por semana de un año, kilos movidos (`liftedKg`, `liftedFigure`, 1.6.0), caminatas por actividad (`walkRecords`); aviso «Nuevo récord» (1.4.10): `recordOf` (¿bate la serie a la mejor?, con su umbral de 3 entrenos), `recordText`, `sessionHasRecord` (la etiqueta del resumen), `longestWalkText` |
@@ -236,7 +237,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [PhotoPager.tsx](src/components/PhotoPager.tsx) | Visor de fotos con páginas y zoom (pellizco, doble toque, arrastre) en un solo juego de gestos de `react-native-gesture-handler` 3 y Reanimated |
 | [Sprint.tsx](src/components/Sprint.tsx) · [SprintLive.tsx](src/components/SprintLive.tsx) | Sprints (1.5.2): las cifras (`SprintStats`: el mejor tiempo y, con recta, su velocidad media), la tabla (`SprintTable`: con recta, «# · Tiempo · Media · GPS»; el mejor tiempo en verde y lo del GPS en gris), la tarjeta de la recta (`StraightCard`: su mapa si se marcó y la fila que abre `/recta/:id`), las notas (`SprintNotes`) y el detalle de una sesión terminada (`SprintDetails`, con las trazas de cada sprint); la pantalla en directo: «Listo» (la secuencia dibujada, la tarjeta de la recta, la fila del plan con su hoja «Plan» y «Salida en N s»), cuenta, sprint, descanso y «Hechos» |
 | [liveCardio.ts](src/services/liveCardio.ts) | iOS (1.5.7): la caminata en la Actividad en directo (`showLiveWalk`, con `liveWalk` de [liveActivity.ts](src/domain/liveActivity.ts): tiempo sin pausas, distancia y ritmo medio); la tarea del GPS la refresca cada 10 s (`refreshLiveWalk`); `startTracking` la pone, pausar la para, terminar o descartar la quitan, y al arrancar sin nada en curso se quita la que quedara (`clearStaleLiveActivity`) |
-| [TabStack.tsx](src/components/TabStack.tsx) | El layout de cada pestaña (1.5.6): en Android, `Slot` (la pantalla tal cual, bajo la cabecera de las pestañas JS); en iOS, un `Stack` de una pantalla con su título para tener cabecera nativa, y la altura de la barra nativa para el Snackbar (`setNativeTabBarHeight`: el área segura de la pestaña) |
+| [TabStack.tsx](src/components/TabStack.tsx) | El layout de cada pestaña (1.5.6): un `Stack` de una pantalla con su título, para tener cabecera nativa (las pestañas JS ya no dibujan la suya); en iOS, además, la altura de la barra nativa para el Snackbar (`setNativeTabBarHeight`: el área segura de la pestaña) |
 | [CopySync.tsx](src/components/CopySync.tsx) | Dos móviles (1.5.6): `offerNewerCopy` y el diálogo «Hay una copia más nueva»; montado en la raíz, sube lo cambiado al salir de la app y busca una copia más nueva al volver |
 | [DatePicker.tsx](src/components/DatePicker.tsx) · [datePick.ts](src/components/datePick.ts) | `pickDate` (1.5.6): el diálogo de fecha u hora de Android, o en iOS una hoja con la rueda del sistema y «Listo» (`DatePickerHost`, en la raíz). Lo usan `TimeField`, `DateField` y la fecha de nacimiento |
 | [Diet.tsx](src/components/Diet.tsx) | Piezas de la pestaña Dieta (1.5.1): rejillas `PlanTotals` (frente a objetivos) y `EatenTotals` (lo comido frente al plan), `FoodRow` (editar) y `TickRow` (marcar; mantenerla pulsada, la cantidad de hoy, 1.5.4), `ExtraRow` (lo comido fuera del plan, 1.5.4), `MealTickHeader`, `GramsEditor`, `CopyDays` |
@@ -260,7 +261,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | Fichero | URL y parámetros | Título | Para qué |
 |---|---|---|---|
 | [_layout.tsx](src/app/_layout.tsx) | — | — | Raíz: BD cifrada, `Bootstrap`, `Stack`, hosts de diálogos y Snackbar |
-| [(tabs)/_layout.tsx](src/app/(tabs)/_layout.tsx) | — | — | Barra de pestañas: Hoy · Rutinas · Historial · Dieta · Perfil (JS en Android, nativa en iOS, 1.5.6). Cada pestaña es una carpeta con su `_layout.tsx` (`TabStack`: nada en Android, un `Stack` con cabecera nativa en iOS) |
+| [(tabs)/_layout.tsx](src/app/(tabs)/_layout.tsx) | — | — | Barra de pestañas: Hoy · Rutinas · Historial · Dieta · Perfil (JS en Android, nativa en iOS, 1.5.6). Cada pestaña es una carpeta con su `_layout.tsx` (`TabStack`: un `Stack` con cabecera nativa) |
 | [(tabs)/(hoy)/index.tsx](src/app/(tabs)/(hoy)/index.tsx) | `/` | Fecha larga («Martes, 3 de noviembre») | **Hoy**: lo que toca, lo hecho y «hacer otra cosa» |
 | [(tabs)/rutinas/index.tsx](src/app/(tabs)/rutinas/index.tsx) | `/rutinas` | Rutinas | Semana, rutinas con pesos y sugerencias, accesos a editores |
 | [(tabs)/historial/index.tsx](src/app/(tabs)/historial/index.tsx) | `/historial` | Historial | Entrenos · Ejercicios · Cardio, por meses; en Cardio, la fila «Mis rutas» |
@@ -322,7 +323,7 @@ Notación: **→** navega (`push` salvo que se diga), **↩** vuelve (`back`), *
 
 #### Historial · `/historial`
 - **Llega desde**: pestaña.
-- **Lleva a**: segmentado Entrenos · Ejercicios · Cardio (se recuerda mientras la app está abierta). Entreno → `/workout/resumen/:id`; ejercicio → `/progreso/:id`; cardio con sesión → `/cardio-sesion/:id` (el cardio solo marcado no navega); en Cardio, desde la primera caminata con GPS, la fila «Mis rutas» → `/mis-rutas`; vacío: «Ir a Hoy» → `/` (`navigate`). La fila de unos sprints lleva como cifra el mejor tiempo y, debajo, «6 × 36 m» (sin recta, «6 sprints»), 1.5.2.
+- **Lleva a**: segmentado Entrenos · Ejercicios · Cardio (se recuerda mientras la app está abierta; desde la 1.6.1 va dentro de la lista y se desplaza con ella). Entreno → `/workout/resumen/:id`; ejercicio → `/progreso/:id`; cardio con sesión → `/cardio-sesion/:id` (el cardio solo marcado no navega); en Cardio, desde la primera caminata con GPS, la fila «Mis rutas» → `/mis-rutas`; vacío: «Ir a Hoy» → `/` (`navigate`). La fila de unos sprints lleva como cifra el mejor tiempo y, debajo, «6 × 36 m» (sin recta, «6 sprints»), 1.5.2.
 
 #### Dieta · `/dieta`
 - **Llega desde**: pestaña; fila «Dieta» de Hoy (1.5.1).
@@ -1130,9 +1131,10 @@ erDiagram
 | 13 | 1.4.9 | `cardio_session.follow_route_id` (`ON DELETE SET NULL`) y `follow_state`; `settings.route_alert` |
 | 14 | 1.5.0 | `cardio_activity.no_day` (una actividad «sin día»: `weekday` es `NOT NULL` con `CHECK` y no se puede relajar, así que guarda un 1 de relleno y el repositorio da `null`) |
 | 15 | 1.5.1 | Tablas `diet_plan`, `diet_day_meal` y `diet_log`; `diet_item.plan_id` (`ON DELETE CASCADE`; con él, `weekday` es relleno); `settings.diet_in_today`; índices `diet_item(plan_id)`, `diet_log(date)` y `diet_log(item_id)` |
+| 16 | 1.5.2 | `cardio_point.source` (`DEFAULT 0`: 0 la ubicación fusionada, 1 el GPS del chip) y `speed_accuracy`; `SPRINT_FUSED_WEAK` (solo datos: en los `laps` de las sesiones de sprints, «good» pasa a «weak»: todo lo medido hasta ahora venía de la ubicación fusionada) |
 | 17 | 1.5.4 | `workout_session.next_extra` (`DEFAULT 0`): la serie más elegida durante el descanso sobrevive a que se cierre la app |
 | 18 | 1.6.0 | `workout_session.weight_today` (JSON, null sin nada): «Cambiar peso · Solo hoy»; el slot conserva su peso y ese ejercicio no recibe sugerencia al terminar |
-| 16 | 1.5.2 | `cardio_point.source` (`DEFAULT 0`: 0 la ubicación fusionada, 1 el GPS del chip) y `speed_accuracy`; `SPRINT_FUSED_WEAK` (solo datos: en los `laps` de las sesiones de sprints, «good» pasa a «weak»: todo lo medido hasta ahora venía de la ubicación fusionada) |
+| 19 | 1.6.1 | Solo datos: `EXERCISE_MUSCLE_FIXES`, los músculos de exercemus en cinco ejercicios del catálogo (Floor Press, australianas, búlgara, zancadas y peso muerto rumano), solo en los que siguen exactamente con los de la migración 9 (una tabla temporal con sus ids; uno editado o sin músculos no cambia) |
 
 ### 4.5 Cifrado de la base (SQLCipher)
 
@@ -1174,12 +1176,13 @@ Además, el módulo nativo usa `SharedPreferences`: posición de la burbuja (`re
 | 8 | `SPRINT_TRACKING_DEFAULTS` |
 | 9 | `EXERCISE_MUSCLE_DEFAULTS` |
 | 16 | `SPRINT_FUSED_WEAK` (los sprints de la copia dejan de contar como bien medidos) |
+| 19 | `EXERCISE_MUSCLE_FIXES` (después de los de la 9) |
 
   Siempre deja `dev_mode = 0`. Después (`restoreFrom`): adopta la clave de la copia si el móvil no tenía contraseña, `resetNotifications()` y `rescheduleDailyReminders()`.
 
 ### 4.8 Datos iniciales
 
-- **Instalación nueva** (`SEED`, [seedData.ts](src/db/seedData.ts)): perfil vacío con valores por defecto, ajustes por defecto (descanso 150 s, incremento 2,5 kg, modo `average`, recordatorio **apagado** a las 07:00), y el catálogo de [catalog.json](data/seed/catalog.json) (22 ejercicios con sus músculos y los alimentos). Sin rutinas, cardio ni dieta.
+- **Instalación nueva** (`SEED`, [seedData.ts](src/db/seedData.ts)): perfil vacío con valores por defecto, ajustes por defecto (descanso 150 s, incremento 2,5 kg, modo `average`, recordatorio **apagado** a las 07:00), y el catálogo de [catalog.json](data/seed/catalog.json) (22 ejercicios con sus músculos: los de la migración 9 y, encima, `EXERCISE_MUSCLE_FIXES`; y los alimentos). Sin rutinas, cardio ni dieta.
 - **Datos de prueba** (`DEMO_SEED`, [demoSeed.ts](src/db/demoSeed.ts) → [seed.json](data/seed/seed.json)): el Excel completo, con historial importado y sugerencias pendientes. Solo en tests y en builds de desarrollo.
 - `importSeed` solo actúa si no hay fila en `profile`, en una transacción.
 

@@ -429,3 +429,17 @@ export const CATALOG_MUSCLES: readonly [name: string, primary: Muscle[], seconda
   ['Hip Thrust a 1 pierna', ['glutes'], ['hamstrings']],
   ['Toes to bar', ['abs'], ['obliques']],
 ];
+
+/**
+ * Migration 19 (1.6.1): the muscles of exercemus for the catalog exercises where it differed in
+ * something that counts, chosen by the user from the comparison of 36.9 (PLAN.md §2). Each one
+ * changes only if it still has exactly its muscles of `CATALOG_MUSCLES`: an exercise the user
+ * edited stays as it is.
+ */
+export const CATALOG_MUSCLE_FIXES: readonly [name: string, primary: Muscle[], secondary: Muscle[]][] = [
+  ['Floor Press con barra', ['triceps'], ['chest', 'front_delts']],
+  ['Australianas (homb post)', ['upper_back'], ['lats', 'biceps']],
+  ['Sentadilla Búlgara lastrada', ['quads'], ['glutes', 'hamstrings']],
+  ['Zancadas caminando', ['quads'], ['glutes', 'hamstrings']],
+  ['Peso Muerto Rumano barra', ['hamstrings'], ['glutes', 'lower_back']],
+];

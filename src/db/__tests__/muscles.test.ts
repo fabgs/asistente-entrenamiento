@@ -86,19 +86,22 @@ describe('sets per muscle', () => {
   it('plans the Excel week: sets times days, without removed slots', async () => {
     const db = await demoDb();
     const planned = setsPerMuscle(await plannedWeekSets(db), await allExerciseMuscles(db));
-    // Fondos lastrados 3 + Floor Press 2 + Fondos 3 + Arqueras 2, and Diamond 2 × 0,5.
-    expect(planned.chest).toBe(11);
-    expect(planned.hamstrings).toBe(6);
+    // Fondos lastrados 3 + Fondos 3 + Arqueras 2, and Floor Press and Diamond 2 × 0,5 each
+    // (Floor Press has the triceps as primary since 1.6.1).
+    expect(planned.chest).toBe(10);
+    // Peso muerto 3 + curl 2, and half of Hip Thrust 2, Búlgara 3 and Zancadas 2 (secondary since 1.6.1).
+    expect(planned.hamstrings).toBe(8.5);
     expect(planned.calves).toBe(6);
-    expect(planned.rear_delts).toBe(3.5);
+    // Only the barbell row, 3 × 0,5: the Australianas count for the upper back since 1.6.1.
+    expect(planned.rear_delts).toBe(1.5);
 
     const torso = (await listRoutines(db))[0];
     const floor = (await listSlots(db, torso.id)).find((s) => s.exerciseName === 'Floor Press con barra')!;
     await archiveSlot(db, floor.id, NOW.getTime());
     await setRoutineWeekdays(db, torso.id, [1, 4]);
     const after = setsPerMuscle(await plannedWeekSets(db), await allExerciseMuscles(db));
-    // Without Floor Press (−2) and the Monday torso twice a week (+3 + 3 + 1 more).
-    expect(after.chest).toBe(11 - 2 + 3 + 1);
+    // Without Floor Press (−1) and the Monday torso twice a week (+3 + 3 + 1 more).
+    expect(after.chest).toBe(10 - 1 + 3 + 1);
   });
 
   it('counts the work sets of finished workouts in the week, not warm-ups or the one in progress', async () => {
@@ -124,8 +127,8 @@ describe('sets per muscle', () => {
     // One workout, for its silhouette: the same sets, without its warm-up.
     expect(await workSetsOfSession(db, done)).toEqual([{ exerciseId: floor.exerciseId, sets: 2 }]);
     const sessionMuscles = setsPerMuscle(await workSetsOfSession(db, done), await allExerciseMuscles(db));
-    expect(sessionMuscles.chest).toBe(2);
-    expect(sessionMuscles.triceps).toBe(1);
+    expect(sessionMuscles.triceps).toBe(2);
+    expect(sessionMuscles.chest).toBe(1);
   });
 
   it('loads the week: done, plan, last week and the exercises that count nowhere', async () => {

@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, SectionList, StyleSheet, View } from 'react-native';
 import { showSnackbar } from '@/components/Dialog';
 import { Divider, EmptyState, ListRow, Loading, SectionLabel, Value } from '@/components/ui';
 import { WeightSheet } from '@/components/WeightSheet';
@@ -107,6 +107,8 @@ export default function WeightsScreen() {
         stickySectionHeadersEnabled={false}
         initialNumToRender={PAGE}
         contentContainerStyle={styles.list}
+        // iOS (1.6.1): clear of the see-through header.
+        contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'automatic' : undefined}
       />
       <WeightSheet
         open={editing !== null}

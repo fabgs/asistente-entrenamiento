@@ -2,6 +2,7 @@ import type { Db, SqlValue } from './db';
 import {
   CARDIO_TRACKING_DEFAULTS,
   EXERCISE_MUSCLE_DEFAULTS,
+  EXERCISE_MUSCLE_FIXES,
   EXERCISE_PAIR_DEFAULTS,
   FOOD_NAME_FIXES,
   SPRINT_FUSED_WEAK,
@@ -160,6 +161,7 @@ export async function restoreBackup(db: Db, backup: Backup): Promise<void> {
     if (backup.schemaVersion < 8) await db.execAsync(SPRINT_TRACKING_DEFAULTS);
     if (backup.schemaVersion < 9) await db.execAsync(EXERCISE_MUSCLE_DEFAULTS);
     if (backup.schemaVersion < 16) await db.execAsync(SPRINT_FUSED_WEAK);
+    if (backup.schemaVersion < 19) await db.execAsync(EXERCISE_MUSCLE_FIXES);
     // Restored data is real data: developer mode must not wipe it on the next install.
     await db.runAsync('UPDATE settings SET dev_mode = 0 WHERE id = 1');
   });

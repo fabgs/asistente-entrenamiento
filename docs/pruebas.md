@@ -107,6 +107,7 @@ Las listas de arriba eran las de cada versión en el OnePlus. Desde la limpieza 
 - [ ] Una caminata larga con el móvil bloqueado: la distancia y el ritmo cambian en la Actividad en directo, la pausa se ve y la Actividad se quita al terminar.
 - [ ] Guardar la imagen para compartir en Fotos.
 - [ ] 1.6.0: el tema «Sistema» al pasar el móvil a oscuro (la app cambia al volver a ella), el título de la Actividad en directo sin cortar, encuadrar la foto con los dedos, un peso solo de hoy y un ejercicio solo de hoy.
+- [ ] 1.6.1: la cabecera transparente, con lo de debajo desenfocado al desplazarse, en las pestañas y en los detalles; que nada empiece tapado por ella (Historial con su selector, Pesajes, el entreno, Ajustes); que el teclado no tape el botón de abajo en una pantalla con uno (el editor de un ejercicio, «Cambiar peso»), y la caminata, los mapas y la foto con la cabecera de siempre.
 - [ ] Unos sprints con la recta marcada, para ver si el GPS del iPhone los mide (PLAN.md §13, «Pendientes sin versión»).
 
 **En el Android**, solo si vuelve a usarlo: calibrar los sprints con el GPS del chip (30.6, PLAN.md §13).

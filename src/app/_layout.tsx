@@ -30,7 +30,7 @@ import { recoverPendingPhotos } from '@/services/photos';
 import { DATABASE, keyPragma, prepareDatabase } from '@/services/secureDatabase';
 import { consumeThemeReturn } from '@/services/themePreference';
 import { restoreWorkoutInProgress } from '@/services/workoutInProgress';
-import { colors, headerOptions, isDark, navigationTheme } from '@/theme';
+import { colors, headerOptions, isDark, navigationTheme, solidHeader } from '@/theme';
 
 configureNotificationHandler();
 // The system's own colour scheme follows the theme from src/theme.ts; this is the window behind the screens.
@@ -112,19 +112,20 @@ export default function RootLayout() {
         <SystemModeFollower />
         <Stack
           // iOS (1.5.6): only the arrow on the back button, as in iOS 26, never the name of the
-          // screen before (the tabs had none and showed «(tabs)»).
+          // screen before (the tabs had none and showed «(tabs)»). `solidHeader` (1.6.1): the screens
+          // that are not a scroll (the walk, maps, the photo viewer), whose top a see-through header would hide.
           screenOptions={{ ...headerOptions, contentStyle: { backgroundColor: colors.bg }, headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[sessionId]" options={{ title: 'Entrenando' }} />
           <Stack.Screen name="workout/resumen/[sessionId]" options={{ title: 'Resumen' }} />
-          <Stack.Screen name="cardio-sesion/[id]" options={{ title: 'Cardio' }} />
-          <Stack.Screen name="ruta/[id]" options={{ title: 'Mapa' }} />
+          <Stack.Screen name="cardio-sesion/[id]" options={{ ...solidHeader, title: 'Cardio' }} />
+          <Stack.Screen name="ruta/[id]" options={{ ...solidHeader, title: 'Mapa' }} />
           <Stack.Screen name="mis-rutas" options={{ title: 'Mis rutas' }} />
           <Stack.Screen name="mis-rutas/[id]" options={{ title: 'Ruta' }} />
-          <Stack.Screen name="mapa-calor" options={{ title: 'Mapa de calor' }} />
-          <Stack.Screen name="recta/[id]" options={{ title: 'Recta' }} />
+          <Stack.Screen name="mapa-calor" options={{ ...solidHeader, title: 'Mapa de calor' }} />
+          <Stack.Screen name="recta/[id]" options={{ ...solidHeader, title: 'Recta' }} />
           <Stack.Screen name="compartir/[tipo]/[id]" options={{ title: 'Compartir' }} />
-          <Stack.Screen name="foto/[id]" options={{ title: 'Foto' }} />
+          <Stack.Screen name="foto/[id]" options={{ ...solidHeader, title: 'Foto' }} />
           <Stack.Screen name="slot/[id]" options={{ title: 'Ejercicio de la rutina' }} />
           <Stack.Screen name="rutina/[id]" options={{ title: 'Editar rutina' }} />
           <Stack.Screen name="ejercicios" options={{ title: 'Ejercicios' }} />

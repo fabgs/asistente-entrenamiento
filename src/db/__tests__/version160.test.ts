@@ -55,8 +55,8 @@ describe('plan warnings from the database (1.6.0)', () => {
   it('reads the routines, their days and the cardio of the Excel plan', async () => {
     const { db } = await seeded();
     const titles = (await loadPlanWarnings(db)).map((w) => planWarningText(w).title);
+    // Since 1.6.1 the Australianas count for the upper back, not the rear delts (exercemus).
     expect(titles).toEqual([
-      'Hombro posterior, solo el jueves',
       'Isquios, solo el martes',
       'Sprints + Bouncing el miércoles, tras isquios el martes',
     ]);

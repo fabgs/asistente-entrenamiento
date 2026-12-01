@@ -1,4 +1,4 @@
-import { CATALOG_MUSCLES } from '@/domain/muscles';
+import { CATALOG_MUSCLE_FIXES, CATALOG_MUSCLES } from '@/domain/muscles';
 import type { Db } from './db';
 
 const sqlText = (text: string) => `'${text.replaceAll("'", "''")}'`;
@@ -82,6 +82,30 @@ export const EXERCISE_MUSCLE_DEFAULTS = CATALOG_MUSCLES.map(([name, primary, sec
     SELECT e.id, m.column1, m.column2 FROM exercise e, (VALUES ${values}) m
     WHERE e.name = ${sqlText(name)} COLLATE NOCASE
       AND NOT EXISTS (SELECT 1 FROM exercise_muscle x WHERE x.exercise_id = e.id);`;
+}).join('\n');
+
+/**
+ * The muscles of exercemus for some catalog exercises (migration 19, the seed and backups older
+ * than 19). An exercise changes only if it still has exactly the muscles of migration 9, so one
+ * the user edited, or left without muscles, stays as it is.
+ */
+export const EXERCISE_MUSCLE_FIXES = CATALOG_MUSCLE_FIXES.map(([name, primary, secondary]) => {
+  const before = CATALOG_MUSCLES.find(([catalogName]) => catalogName === name);
+  if (!before) throw new Error(`${name} is not in CATALOG_MUSCLES`);
+  const old = [...before[1].map((m) => `${m}:primary`), ...before[2].map((m) => `${m}:secondary`)];
+  const values = [
+    ...primary.map((m) => `(${sqlText(m)}, 'primary')`),
+    ...secondary.map((m) => `(${sqlText(m)}, 'secondary')`),
+  ].join(', ');
+  return `CREATE TEMP TABLE muscle_fix AS SELECT e.id AS exercise_id FROM exercise e
+    WHERE e.name = ${sqlText(name)} COLLATE NOCASE
+      AND (SELECT COUNT(*) FROM exercise_muscle x WHERE x.exercise_id = e.id) = ${old.length}
+      AND (SELECT COUNT(*) FROM exercise_muscle x WHERE x.exercise_id = e.id
+             AND x.muscle || ':' || x.role IN (${old.map(sqlText).join(', ')})) = ${old.length};
+  DELETE FROM exercise_muscle WHERE exercise_id IN (SELECT exercise_id FROM muscle_fix);
+  INSERT INTO exercise_muscle (exercise_id, muscle, role)
+    SELECT f.exercise_id, m.column1, m.column2 FROM muscle_fix f, (VALUES ${values}) m;
+  DROP TABLE muscle_fix;`;
 }).join('\n');
 
 /**
@@ -419,6 +443,10 @@ export const MIGRATIONS: string[] = [
   // load). The routine keeps its own; the sets keep what was lifted.
   `
   ALTER TABLE workout_session ADD COLUMN weight_today TEXT;
+  `,
+  // The muscles of exercemus for five catalog exercises (1.6.1, 36.9), chosen by the user.
+  `
+  ${EXERCISE_MUSCLE_FIXES}
   `,
 ];
 

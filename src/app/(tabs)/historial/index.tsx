@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
+import { Platform, SectionList, StyleSheet, View } from 'react-native';
 import { RouteRowThumbnail } from '@/components/RouteMap';
 import {
   Button,
@@ -134,9 +134,6 @@ export default function HistoryScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.top}>
-        <Segmented options={VIEWS} value={view} onChange={setView} />
-      </View>
       <SectionList
         key={view}
         sections={sections}
@@ -152,9 +149,15 @@ export default function HistoryScreen() {
           </View>
         )}
         ItemSeparatorComponent={RowSeparator}
+        // In the list (1.6.1): on iOS everything scrolls under the see-through header.
         ListHeaderComponent={
-          // Mis rutas lives with the walks, from the first one or the first route (PLAN.md §6.8).
-          view === 'cardio' && (data.routes > 0 || data.cardio.some((c) => c.kind === 'gps')) ? <RoutesRow count={data.routes} /> : undefined
+          <>
+            <View style={styles.top}>
+              <Segmented options={VIEWS} value={view} onChange={setView} />
+            </View>
+            {/* Mis rutas lives with the walks, from the first one or the first route (PLAN.md §6.8). */}
+            {view === 'cardio' && (data.routes > 0 || data.cardio.some((c) => c.kind === 'gps')) ? <RoutesRow count={data.routes} /> : null}
+          </>
         }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
@@ -171,6 +174,7 @@ export default function HistoryScreen() {
         stickySectionHeadersEnabled={false}
         initialNumToRender={12}
         contentContainerStyle={styles.list}
+        contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'automatic' : undefined}
       />
     </View>
   );
@@ -319,8 +323,8 @@ const leadingWidth = (item: Item | undefined) => (!item || item.kind === 'exerci
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  top: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  list: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
+  top: { paddingBottom: spacing.lg },
+  list: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xxl },
   monthHeader: { paddingTop: spacing.xl, paddingBottom: spacing.sm },
   groupRow: { backgroundColor: colors.card, overflow: 'hidden' },
   groupTop: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },

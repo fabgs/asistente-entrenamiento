@@ -1,6 +1,7 @@
 import type { Db } from '@/db/db';
 import { createTestDb } from '@/db/__tests__/testDb';
 import { DEMO_SEED } from '@/db/demoSeed';
+import { setMeta } from '@/db/maintenance';
 import { getBackupLink, setBackupLink } from '@/db/repositories/backupLink';
 import { getSettings, logWeight, updateSettings } from '@/db/repositories/settings';
 import { importSeed } from '@/db/seed';
@@ -55,26 +56,41 @@ jest.mock('../backupCipher', () => ({
 jest.mock('../dailyReminder', () => ({ rescheduleDailyReminders: jest.fn() }));
 jest.mock('../notifications', () => ({ resetNotifications: jest.fn() }));
 
-/** The file of the private repo: every upload replaces it and gives it a new sha. */
-const github = { text: null as string | null, sha: null as string | null, uploads: 0 };
+/**
+ * The file of the private repo: every upload replaces it and gives it a new sha. `cache`: what the
+ * phone answers on its own to a URL it already asked for (iOS, for a minute). `loseAnswer`: the
+ * upload arrives but its answer does not (iOS suspends the app as it leaves).
+ */
+const github = {
+  text: null as string | null,
+  sha: null as string | null,
+  uploads: 0,
+  cache: null as Map<string, Response> | null,
+  loseAnswer: false,
+};
 
 const respond = (status: number, body?: unknown) =>
   ({ ok: status < 300, status, json: async () => body, text: async () => String(body) }) as Response;
 
 beforeEach(() => {
-  Object.assign(github, { text: null, sha: null, uploads: 0 });
-  global.fetch = jest.fn(async (_url: unknown, init?: RequestInit) => {
+  Object.assign(github, { text: null, sha: null, uploads: 0, cache: null, loseAnswer: false });
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
     if (init?.method === 'PUT') {
       const body = JSON.parse(init.body as string) as { content: string; sha?: string };
       if ((body.sha ?? null) !== github.sha) return respond(409);
       github.uploads++;
       github.text = Buffer.from(body.content, 'base64').toString('utf8');
       github.sha = `sha-${github.uploads}`;
+      if (github.loseAnswer) throw new TypeError('The network connection was lost.');
       return respond(200, { content: { sha: github.sha } });
     }
-    if (github.text === null) return respond(404);
-    const raw = (init?.headers as Record<string, string>).Accept.includes('raw');
-    return respond(200, raw ? github.text : { sha: github.sha });
+    const accept = (init?.headers as Record<string, string>).Accept;
+    const key = `${String(url)} ${accept}`;
+    const cached = github.cache?.get(key);
+    if (cached) return cached;
+    const response = github.text === null ? respond(404) : respond(200, accept.includes('raw') ? github.text : { sha: github.sha });
+    github.cache?.set(key, response);
+    return response;
   }) as unknown as typeof fetch;
 });
 
@@ -337,6 +353,117 @@ describe('two phones with the same data (1.5.6)', () => {
     const routine = await android.getFirstAsync<{ id: number }>('SELECT id FROM routine LIMIT 1');
     await startSession(android, routine!.id, later(1));
     expect(await checkNewerCopy(android)).toBeNull();
+  });
+});
+
+describe('a phone alone is never offered its own copy (1.6.2; the iPhone, 2026-12-02)', () => {
+  const MIN = 60 * 1000;
+  const DEC_2 = new Date(2026, 11, 2, 21, 6);
+  const later = (minutes: number) => new Date(DEC_2.getTime() + minutes * MIN);
+
+  /** A new phone with what GitHub holds now. */
+  async function restored(): Promise<Db> {
+    const db = await newPhone();
+    const copy = await downloadFromGithub(db);
+    await restoreFrom(db, await openBackup(copy.text), copy.sha);
+    return db;
+  }
+
+  it('with a phone that answers from its cache what GitHub said a minute ago', async () => {
+    const db = await usedPhone();
+    github.cache = new Map();
+    await logWeight(db, '2026-12-02', 83.1);
+    // What opening the app does: upload what changed, then look for a newer copy.
+    await maybeAutoBackup(db, DEC_2);
+    expect(github.sha).toBe('sha-2');
+    expect(await checkNewerCopy(db)).toBeNull();
+    expect((await getBackupLink(db)).sha).toBe('sha-2');
+  });
+
+  it('when the upload arrived but its answer did not: the copy is taken as its own', async () => {
+    const db = await usedPhone();
+    await logWeight(db, '2026-12-02', 83.1);
+    github.loseAnswer = true;
+    await maybeAutoBackup(db, DEC_2, { force: true });
+    github.loseAnswer = false;
+    expect(github.sha).toBe('sha-2');
+    expect((await getBackupLink(db)).sha).toBe('sha-1');
+    expect((await getSettings(db)).lastBackupError).toContain('Sin conexión');
+
+    expect(await checkNewerCopy(db)).toBeNull();
+    expect((await getBackupLink(db)).sha).toBe('sha-2');
+    expect(await hasLocalChanges(db)).toBe(false);
+    expect(await getSettings(db)).toMatchObject({ lastBackupAt: DEC_2.getTime(), lastBackupError: null });
+    // And it goes on uploading over it.
+    await logWeight(db, '2026-12-03', 83.0);
+    await maybeAutoBackup(db, later(20));
+    expect(github.sha).toBe('sha-3');
+  });
+
+  it('the same with more changes made since: nothing is asked and they go up next', async () => {
+    const db = await usedPhone();
+    await logWeight(db, '2026-12-02', 83.1);
+    github.loseAnswer = true;
+    await maybeAutoBackup(db, DEC_2, { force: true });
+    github.loseAnswer = false;
+    await logWeight(db, '2026-12-02', 82.8);
+
+    expect(await checkNewerCopy(db)).toBeNull();
+    expect((await getBackupLink(db)).sha).toBe('sha-2');
+    expect(await hasLocalChanges(db)).toBe(true);
+    await maybeAutoBackup(db, later(20));
+    expect(github.sha).toBe('sha-3');
+    expect(await db1Weight(await restored())).toBe(82.8);
+  });
+
+  it('mends the phone 1.6.1 left tied to the copy before («Traer» of its own copy)', async () => {
+    const db = await usedPhone();
+    await logWeight(db, '2026-12-02', 83.1);
+    await maybeAutoBackup(db, DEC_2, { force: true });
+    // The cached sha of the copy before, with the data of the new one.
+    const copy = await downloadFromGithub(db);
+    await restoreFrom(db, await openBackup(copy.text), 'sha-1');
+    // And «Ahora no» the next time it asked, as 1.6.1 kept it: from then on it uploaded nothing.
+    await setMeta(db, 'backup-declined', 'sha-2');
+    await logWeight(db, '2026-12-03', 82.9);
+    await maybeAutoBackup(db, later(20));
+    expect(github.uploads).toBe(2);
+    expect((await getSettings(db)).lastBackupError).toContain('no salió de este móvil');
+
+    expect(await checkNewerCopy(db)).toBeNull();
+    expect((await getBackupLink(db)).sha).toBe('sha-2');
+    expect((await getSettings(db)).lastBackupError).toBeNull();
+    await maybeAutoBackup(db, later(40));
+    expect(github.uploads).toBe(3);
+  });
+
+  it('takes as its own a copy with the very data it has, whatever it remembers of its uploads', async () => {
+    const db = await usedPhone();
+    await logWeight(db, '2026-12-02', 83.1);
+    await maybeAutoBackup(db, DEC_2, { force: true });
+    // An upload of 1.6.1 whose answer was lost: nothing kept of it.
+    await setBackupLink(db, 'sha-1');
+    await setMeta(db, 'backup-fingerprint', 'old');
+
+    expect(await hasLocalChanges(db)).toBe(true);
+    expect(await checkNewerCopy(db)).toBeNull();
+    expect((await getBackupLink(db)).sha).toBe('sha-2');
+    expect(await hasLocalChanges(db)).toBe(false);
+  });
+
+  it('still offers another phone its copy, and a reset phone the one it had uploaded', async () => {
+    const db = await usedPhone();
+    const other = await newPhone();
+    expect((await checkNewerCopy(other))?.kind).toBe('offer');
+
+    // Its fingerprints are of the data it had: they must not make the copy its own again, or the
+    // emptied phone would upload over it.
+    await resetToSeed(db, DEC_2, SEED);
+    expect((await checkNewerCopy(db))?.kind).toBe('offer');
+    expect((await getBackupLink(db)).sha).toBe('');
+    await logWeight(db, '2026-12-02', 83.1);
+    await maybeAutoBackup(db, later(20));
+    expect(github.sha).toBe('sha-1');
   });
 });
 

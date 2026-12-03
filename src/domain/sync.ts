@@ -65,6 +65,22 @@ export function syncDecision(
   return dirty ? 'conflict' : 'offer';
 }
 
+/**
+ * Whether a copy in GitHub the phone does not know by its sha is its own anyway (1.6.2): it holds
+ * the data the phone has now (`current`), uploaded or restored last (`synced`) or was uploading
+ * when it stopped hearing from GitHub (`pending`). Such a copy has nothing the phone lacks, so it
+ * is taken as the phone's without asking. Never on a phone whose data comes from no copy (new, or
+ * reset: its old fingerprints say nothing about the data it has now).
+ */
+export function isOwnCopy(
+  copyFingerprint: string,
+  link: BackupLink,
+  { current, synced, pending }: { current: string; synced: string | null; pending: string | null },
+): boolean {
+  if (!link.sha) return false;
+  return copyFingerprint === current || copyFingerprint === synced || copyFingerprint === pending;
+}
+
 /** «hoy a las 20:15», «ayer a las 9:03», «el 22/11 a las 9:03». */
 export function whenText(ms: number, now: Date): string {
   const day = localDateString(new Date(ms));

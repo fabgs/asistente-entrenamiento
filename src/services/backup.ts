@@ -6,11 +6,14 @@ import { Platform } from 'react-native';
 import type { Db } from '@/db/db';
 import { exportBackup, getMeta, parseBackup, resetData, restoreBackup, setMeta, type Backup } from '@/db/maintenance';
 import {
+  clearPendingFingerprint,
   getBackupLink,
   getDeclinedCopy,
+  getPendingFingerprint,
   getSyncedFingerprint,
   setBackupLink,
   setDeclinedCopy,
+  setPendingFingerprint,
   setSyncedFingerprint,
 } from '@/db/repositories/backupLink';
 import { getActiveCardioSession } from '@/db/repositories/cardioSessions';
@@ -28,7 +31,7 @@ import {
   type BackupKey,
 } from '@/domain/backupCipher';
 import { copyContents, mayReplaceCopy } from '@/domain/backupLink';
-import { dataFingerprint, syncDecision } from '@/domain/sync';
+import { dataFingerprint, isOwnCopy, syncDecision } from '@/domain/sync';
 import { localDateString } from '@/domain/schedule';
 import { appKit, backupKeyStore } from './backupCipher';
 import { rescheduleDailyReminders } from './dailyReminder';
@@ -176,6 +179,7 @@ export async function restoreFrom(db: Db, { backup, key }: OpenedBackup, githubS
     await setBackupLink(db, githubSha);
     // Its data is now that copy's: no changes of its own until the user makes some.
     await setSyncedFingerprint(db, await currentFingerprint(db));
+    await clearPendingFingerprint(db);
   }
   if (key && !(await backupKeyStore.get())) await backupKeyStore.set(key);
   await resetNotifications();
@@ -206,6 +210,8 @@ export async function backupToGithub(db: Db, now = new Date(), replaceForeign = 
       async () => {
         const written = await writeBackupFile(db, now);
         fingerprint = written.fingerprint;
+        // Should GitHub's answer never arrive, this tells the copy is this phone's (isOwnCopy).
+        await setPendingFingerprint(db, fingerprint);
         return written.file.base64();
       },
       `Copia de seguridad ${now.toISOString()}`,
@@ -213,6 +219,7 @@ export async function backupToGithub(db: Db, now = new Date(), replaceForeign = 
     );
     await setBackupLink(db, sha ?? (await getFileSha(target, token)));
     if (fingerprint !== null) await setSyncedFingerprint(db, fingerprint);
+    await clearPendingFingerprint(db);
     await updateSettings(db, { lastBackupAt: now.getTime(), lastBackupError: null });
   } catch (e) {
     await updateSettings(db, { lastBackupError: e instanceof Error ? e.message : String(e) });
@@ -272,7 +279,8 @@ export interface NewerCopy {
  * Whether another phone uploaded a newer copy than the one this phone's data comes from, to offer
  * it when the app opens (domain/sync). Null when there is nothing to offer, or nothing to ask now:
  * developer mode, GitHub not set up, offline, or a workout or a cardio in progress (a copy replaces
- * everything, also what is being recorded).
+ * everything, also what is being recorded). A copy with this phone's own data is not another
+ * phone's, whatever its sha: it becomes the phone's copy and nothing is asked.
  */
 export async function checkNewerCopy(db: Db): Promise<NewerCopy | null> {
   const settings = await getSettings(db);
@@ -281,19 +289,39 @@ export async function checkNewerCopy(db: Db): Promise<NewerCopy | null> {
   if (settings.devMode || !target || !token) return null;
   if ((await getActiveSession(db)) || (await getActiveCardioSession(db))) return null;
   const sha = await getFileSha(target, token);
-  const kind = syncDecision(sha, await getBackupLink(db), await getDeclinedCopy(db), await hasLocalChanges(db));
+  const link = await getBackupLink(db);
+  const kind = syncDecision(sha, link, await getDeclinedCopy(db), await hasLocalChanges(db));
   if (kind === 'none' || sha === null) return null;
   const text = await getRawFile(target, token);
   const opened = await openBackup(text).catch((e) => {
     if (e instanceof PasswordNeededError) return null;
     throw e;
   });
+  // An upload or a restore of this phone ended meanwhile: what was read is no longer what there is.
+  if ((await getBackupLink(db)).sha !== link.sha) return null;
   const tables = opened?.backup.tables;
+  const exportedAt = opened ? new Date(opened.backup.exportedAt).getTime() : null;
+  if (tables && exportedAt !== null) {
+    const fingerprint = dataFingerprint(tables);
+    const mine = {
+      current: await currentFingerprint(db),
+      synced: await getSyncedFingerprint(db),
+      pending: await getPendingFingerprint(db),
+    };
+    if (isOwnCopy(fingerprint, link, mine)) {
+      // This phone's own copy, which it did not know by its sha (1.6.2): its own from now on.
+      await setBackupLink(db, sha);
+      await setSyncedFingerprint(db, fingerprint);
+      await clearPendingFingerprint(db);
+      await updateSettings(db, { lastBackupAt: Math.max(settings.lastBackupAt ?? 0, exportedAt), lastBackupError: null });
+      return null;
+    }
+  }
   return {
     kind,
     sha,
     opened,
-    exportedAt: opened ? new Date(opened.backup.exportedAt).getTime() : null,
+    exportedAt,
     contents: tables ? copyContents(tables.workout_session?.length ?? 0, tables.cardio_session?.length ?? 0) : null,
   };
 }

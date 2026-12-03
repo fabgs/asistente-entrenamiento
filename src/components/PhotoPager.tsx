@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import {
   GestureDetector,
   usePanGesture,
@@ -9,6 +9,7 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useLayoutSize } from '@/hooks/layout';
 import { clampOffset, containSize, DOUBLE_TAP_ZOOM, MAX_ZOOM, pageAfterSwipe, pinchOffset } from '@/domain/zoom';
 
 export interface PagerPhoto {
@@ -42,13 +43,16 @@ export function PhotoPager({
   onIndexChange: (index: number) => void;
 }) {
   const [index, setIndex] = useState(initialIndex);
-  const [height, setHeight] = useState(0);
+  const { ref, onLayout, height } = useLayoutSize();
   const count = photos.length;
   const sizes = photos.map((p) => [p.width, p.height] as const);
 
   const page = useSharedValue(initialIndex);
   const pagerX = useSharedValue(-initialIndex * width);
   const boxHeight = useSharedValue(0);
+  useEffect(() => {
+    boxHeight.set(height);
+  }, [boxHeight, height]);
   const scale = useSharedValue(1);
   const offsetX = useSharedValue(0);
   const offsetY = useSharedValue(0);
@@ -160,15 +164,9 @@ export function PhotoPager({
 
   const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pagerX.get() }] }));
 
-  const onLayout = (e: LayoutChangeEvent) => {
-    const h = e.nativeEvent.layout.height;
-    boxHeight.set(h);
-    setHeight(h);
-  };
-
   return (
     <GestureDetector gesture={gestures}>
-      <View style={styles.box} onLayout={onLayout} collapsable={false}>
+      <View ref={ref} style={styles.box} onLayout={onLayout} collapsable={false}>
         {height > 0 ? (
           <Animated.View style={[styles.strip, { width: width * count, height }, stripStyle]}>
             {photos.map((photo, i) => (

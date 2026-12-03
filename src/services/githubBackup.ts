@@ -19,6 +19,15 @@ function contentsUrl(t: GithubTarget): string {
   return `https://api.github.com/repos/${encodeURIComponent(t.owner)}/${encodeURIComponent(t.repo)}/contents/${path}`;
 }
 
+/**
+ * The URL to read the file with, different every time (1.6.2). GitHub answers `Cache-Control:
+ * max-age=60` and iOS keeps to it (URLSession's own cache; Android's client has none): for a
+ * minute after an upload the phone still read the sha of the copy before, took its own new copy
+ * for another phone's and offered it. GitHub ignores the parameter.
+ */
+let reads = 0;
+const freshUrl = (t: GithubTarget) => `${contentsUrl(t)}?t=${Date.now()}-${reads++}`;
+
 function headers(token: string, accept = 'application/vnd.github+json'): Record<string, string> {
   return {
     Authorization: `Bearer ${token}`,
@@ -56,7 +65,7 @@ export class ForeignCopyError extends GithubError {
 
 /** The blob sha of the file, which names that exact copy; null if there is none yet. */
 export async function getFileSha(target: GithubTarget, token: string, fetchImpl: FetchLike = fetch): Promise<string | null> {
-  const current = await request(fetchImpl, contentsUrl(target), { headers: headers(token) });
+  const current = await request(fetchImpl, freshUrl(target), { headers: headers(token) });
   if (current.status === 404) return null;
   if (!current.ok) throw explain(current.status, NO_REPO);
   return ((await current.json()) as { sha?: string }).sha ?? null;
@@ -89,7 +98,7 @@ export async function putFile(
 }
 
 export async function getRawFile(target: GithubTarget, token: string, fetchImpl: FetchLike = fetch): Promise<string> {
-  const result = await request(fetchImpl, contentsUrl(target), {
+  const result = await request(fetchImpl, freshUrl(target), {
     headers: headers(token, 'application/vnd.github.raw+json'),
   });
   if (!result.ok) throw explain(result.status, 'Aún no hay ninguna copia en ese repositorio.');

@@ -1,6 +1,6 @@
 import type { BackupLink } from '@/domain/backupLink';
 import type { Db } from '../db';
-import { BACKUP_LINK_KEY, getMeta, setMeta } from '../maintenance';
+import { BACKUP_LINK_KEY, deleteMeta, getMeta, setMeta } from '../maintenance';
 
 /**
  * The copy in GitHub the data of this phone comes from (domain/backupLink). It lives in app_meta:
@@ -26,6 +26,20 @@ export const setBackupLink = (db: Db, sha: string | null) => setMeta(db, BACKUP_
 export const getSyncedFingerprint = (db: Db) => getMeta(db, 'backup-fingerprint');
 export const setSyncedFingerprint = (db: Db, fingerprint: string) => setMeta(db, 'backup-fingerprint', fingerprint);
 
-/** The copy of another phone the user said «Ahora no» to: it is not offered again (1.5.6). */
-export const getDeclinedCopy = (db: Db) => getMeta(db, 'backup-declined');
-export const setDeclinedCopy = (db: Db, sha: string) => setMeta(db, 'backup-declined', sha);
+/**
+ * The fingerprint of a copy on its way up (1.6.2), kept until GitHub answers. iOS may suspend the app
+ * in the middle (the copy goes up as the app is left): the copy is in GitHub but the phone never
+ * heard its sha, and this is how it knows that copy as its own the next time (domain/sync, isOwnCopy).
+ */
+export const getPendingFingerprint = (db: Db) => getMeta(db, 'backup-pending');
+export const setPendingFingerprint = (db: Db, fingerprint: string) => setMeta(db, 'backup-pending', fingerprint);
+export const clearPendingFingerprint = (db: Db) => deleteMeta(db, 'backup-pending');
+
+/**
+ * The copy of another phone the user said «Ahora no» to: it is not offered again (1.5.6). Under a
+ * new key since 1.6.2: what 1.6.1 kept in 'backup-declined' on an iPhone may be the phone's own
+ * copy, which has to be looked at once more to be known as such.
+ */
+const DECLINED_KEY = 'backup-declined-2';
+export const getDeclinedCopy = (db: Db) => getMeta(db, DECLINED_KEY);
+export const setDeclinedCopy = (db: Db, sha: string) => setMeta(db, DECLINED_KEY, sha);

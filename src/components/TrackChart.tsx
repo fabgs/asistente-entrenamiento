@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { formatClock, formatNumber } from '@/domain/format';
 import type { TrackSample } from '@/domain/gps';
 import { niceScale } from '@/domain/progress';
+import { useLayoutSize } from '@/hooks/layout';
 import {
   chartSummary,
   distanceTicks,
@@ -123,16 +124,14 @@ export function TrackChart({
   accessory?: ReactNode;
 }) {
   const [metric, setMetricState] = useState<TrackMetric>(initialMetric);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const width = size.width;
-  const height = fill ? Math.max(40, size.height - PAD.top - AXIS_H) : fixedHeight;
+  const { ref: box, onLayout: onBoxLayout, width, height: boxHeight } = useLayoutSize();
+  const height = fill ? Math.max(40, boxHeight - PAD.top - AXIS_H) : fixedHeight;
   const [cursorD, setCursorD] = useState<number | null>(null);
   const [zoom, setZoom] = useState<Range | null>(null);
   const [hintGone, setHintGone] = useState(false);
   // The accessory (the chevron of the map's sheet) gets an empty twin on the left, so the two
   // figures stay centred on the sheet.
   const [accessoryW, setAccessoryW] = useState(0);
-  const box = useRef<ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
   const touch = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
   const pinch = useRef<{ view: Range; spanPx: number; anchor: number } | null>(null);
@@ -423,7 +422,7 @@ export function TrackChart({
           ref={box}
           style={fill ? { flex: 1 } : undefined}
           onLayout={(e) => {
-            setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
+            onBoxLayout(e);
             measure();
           }}
           onTouchStart={onTouchStart}

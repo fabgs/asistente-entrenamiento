@@ -4,6 +4,7 @@ import Svg, { Circle, Polyline } from 'react-native-svg';
 import type { LatLon } from '@/domain/gps';
 import { fitView, fitViewExact, osmTileUrl, outline, TILE_USER_AGENT, tilesFor, toScreen } from '@/domain/mapView';
 import { thinSegments } from '@/domain/progress';
+import { useLayoutSize } from '@/hooks/layout';
 import type { Palette } from '@/domain/palette';
 import { attributionType, colors, isDark, radius } from '@/theme';
 import { AppText, Icon } from './ui';
@@ -88,12 +89,12 @@ export function RouteMap({
   /** What a screen reader says instead of «Mapa de la ruta». */
   label?: string;
 }) {
-  const [width, setWidth] = useState(0);
+  const { ref, onLayout, width } = useLayoutSize();
   const points = segments.flat();
   const fitPoints = [...points, ...guide.flat(), ...fit.flat(), ...traces.flat()];
 
   return (
-    <View style={[styles.box, !rounded && styles.square, { height }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View ref={ref} style={[styles.box, !rounded && styles.square, { height }]} onLayout={onLayout}>
       {fitPoints.length === 0 ? (
         <View style={styles.empty}>
           <AppText variant="muted">Esperando la señal del GPS…</AppText>

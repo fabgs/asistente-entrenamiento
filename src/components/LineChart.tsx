@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { niceScale, splitUnit } from '@/domain/progress';
+import { useLayoutSize } from '@/hooks/layout';
 import { colors, spacing, type } from '@/theme';
 import { AppText, Value } from './ui';
 
@@ -34,7 +35,7 @@ export function LineChart({
   /** Height of the plot with its x axis, without the readout. */
   height?: number;
 }) {
-  const [width, setWidth] = useState(0);
+  const { ref, onLayout, width } = useLayoutSize();
   const [selected, setSelected] = useState<number | null>(null);
   const touch = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   if (points.length === 0) return null;
@@ -86,7 +87,8 @@ export function LineChart({
         </AppText>
       </View>
       <View
-        onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+        ref={ref}
+        onLayout={onLayout}
         onStartShouldSetResponder={() => true}
         onResponderGrant={onGrant}
         onResponderMove={onMove}

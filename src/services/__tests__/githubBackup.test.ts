@@ -25,7 +25,9 @@ describe('putFile', () => {
     const { calls, fetchImpl } = fakeFetch([{ status: 404 }, { status: 201, body: { content: { sha: 'new' } } }]);
     expect(await putFile(target, 'tok', content, 'msg', always, fetchImpl)).toBe('new');
 
-    expect(calls[0].url).toBe('https://api.github.com/repos/someone/entreno-backup/contents/copias/entreno.json');
+    const url = 'https://api.github.com/repos/someone/entreno-backup/contents/copias/entreno.json';
+    expect(calls[0].url.startsWith(`${url}?t=`)).toBe(true);
+    expect(calls[1].url).toBe(url);
     expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe('Bearer tok');
     expect(calls[1].init?.method).toBe('PUT');
     expect(JSON.parse(calls[1].init?.body as string)).toEqual({ message: 'msg', content: 'e30=' });
@@ -85,6 +87,22 @@ describe('getFileSha', () => {
     expect(await getFileSha(target, 'tok', fakeFetch([{ status: 200, body: { sha: 'abc' } }]).fetchImpl)).toBe('abc');
     expect(await getFileSha(target, 'tok', fakeFetch([{ status: 404 }]).fetchImpl)).toBeNull();
     await expect(getFileSha(target, 'bad', fakeFetch([{ status: 401 }]).fetchImpl)).rejects.toThrow('token de GitHub');
+  });
+});
+
+describe('reading past the cache of the phone (1.6.2)', () => {
+  it('never asks for the same URL twice: iOS would answer the copy of a minute ago', async () => {
+    const { calls, fetchImpl } = fakeFetch([
+      { status: 200, body: { sha: 'abc' } },
+      { status: 200, body: { sha: 'abc' } },
+      { status: 200, body: '{}' },
+      { status: 200, body: '{}' },
+    ]);
+    await getFileSha(target, 'tok', fetchImpl);
+    await getFileSha(target, 'tok', fetchImpl);
+    await getRawFile(target, 'tok', fetchImpl);
+    await getRawFile(target, 'tok', fetchImpl);
+    expect(new Set(calls.map((c) => c.url)).size).toBe(4);
   });
 });
 

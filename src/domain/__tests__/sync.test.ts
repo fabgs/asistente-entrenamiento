@@ -1,5 +1,5 @@
 import type { BackupLink } from '../backupLink';
-import { dataFingerprint, newerCopyMessage, syncDecision, whenText } from '../sync';
+import { dataFingerprint, isOwnCopy, newerCopyMessage, syncDecision, whenText } from '../sync';
 
 const ours = (sha: string | null, more: Partial<BackupLink> = {}): BackupLink => ({ sha, uploadedBefore: true, hasData: true, ...more });
 
@@ -45,6 +45,24 @@ describe('what to do when the app opens (1.5.6)', () => {
 
   it('leaves alone a phone from before 1.5.3 that was already uploading', () => {
     expect(syncDecision('b', ours(null), null, true)).toBe('none');
+  });
+});
+
+describe('isOwnCopy (1.6.2)', () => {
+  const link = (sha: string | null) => ({ sha, uploadedBefore: true, hasData: true });
+
+  it('knows the copy with the data the phone has, uploaded, restored or was uploading', () => {
+    expect(isOwnCopy('aaa', link('sha-1'), { current: 'now', synced: 'aaa', pending: null })).toBe(true);
+    expect(isOwnCopy('bbb', link('sha-1'), { current: 'now', synced: 'aaa', pending: 'bbb' })).toBe(true);
+    expect(isOwnCopy('now', link('sha-1'), { current: 'now', synced: null, pending: null })).toBe(true);
+    expect(isOwnCopy('ccc', link('sha-1'), { current: 'now', synced: 'aaa', pending: 'bbb' })).toBe(false);
+    expect(isOwnCopy('ccc', link('sha-1'), { current: 'now', synced: null, pending: null })).toBe(false);
+  });
+
+  it('never on a phone whose data comes from no copy: new, reset or from before 1.5.3', () => {
+    const same = { current: 'aaa', synced: 'aaa', pending: 'aaa' };
+    expect(isOwnCopy('aaa', link(''), same)).toBe(false);
+    expect(isOwnCopy('aaa', link(null), same)).toBe(false);
   });
 });
 

@@ -4,9 +4,9 @@ Documentación técnica de la app: capas, pantallas y navegación, base de datos
 
 | | |
 |---|---|
-| Versión de la app | **1.6.2** (`versionCode` 33, `buildNumber` 33 en iOS, [app.json](app.json)) |
+| Versión de la app | **1.6.3** (`versionCode` 34, `buildNumber` 34 en iOS, [app.json](app.json)) |
 | Esquema de la BD | **19** (`PRAGMA user_version`, 19 migraciones) |
-| Revisado | 2026-12-03, versión 1.6.2 (las lecturas de GitHub con una URL distinta cada vez, la copia propia reconocida por sus datos con `isOwnCopy` y `app_meta('backup-pending')`, y `useLayoutSize` en el mapa, las gráficas y el visor de fotos). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
+| Revisado | 2026-12-03, versión 1.6.3 (la ruta, el resumen de un cardio y el de un entreno, sin título en el `Stack` raíz, y la ruta con su cabecera puesta también mientras carga; de la 1.6.2, las lecturas de GitHub con una URL distinta cada vez, la copia propia reconocida por sus datos con `isOwnCopy` y `app_meta('backup-pending')`, y `useLayoutSize` en el mapa, las gráficas y el visor de fotos). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
 
 **Índice**: [1. Capas](#1-resumen-y-capas) · [2. Pantallas](#2-pantallas) · [3. Mapa de navegación](#3-mapa-de-navegación) · [4. Base de datos](#4-base-de-datos) · [5. Flujos](#5-flujos-principales) · [6. Segundo plano y nativo](#6-segundo-plano-y-nativo) · [7. Mantener este documento](#7-cómo-mantener-este-documento)
 

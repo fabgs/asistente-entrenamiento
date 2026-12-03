@@ -117,11 +117,13 @@ export default function RootLayout() {
           screenOptions={{ ...headerOptions, contentStyle: { backgroundColor: colors.bg }, headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[sessionId]" options={{ title: 'Entrenando' }} />
-          <Stack.Screen name="workout/resumen/[sessionId]" options={{ title: 'Resumen' }} />
-          <Stack.Screen name="cardio-sesion/[id]" options={{ ...solidHeader, title: 'Cardio' }} />
+          {/* Without a title (1.6.3): these three show their name in the content, and a title here
+              showed for a moment, until the screen had loaded and took it away. */}
+          <Stack.Screen name="workout/resumen/[sessionId]" options={{ title: '' }} />
+          <Stack.Screen name="cardio-sesion/[id]" options={{ ...solidHeader, title: '' }} />
           <Stack.Screen name="ruta/[id]" options={{ ...solidHeader, title: 'Mapa' }} />
           <Stack.Screen name="mis-rutas" options={{ title: 'Mis rutas' }} />
-          <Stack.Screen name="mis-rutas/[id]" options={{ title: 'Ruta' }} />
+          <Stack.Screen name="mis-rutas/[id]" options={{ title: '' }} />
           <Stack.Screen name="mapa-calor" options={{ ...solidHeader, title: 'Mapa de calor' }} />
           <Stack.Screen name="recta/[id]" options={{ ...solidHeader, title: 'Recta' }} />
           <Stack.Screen name="compartir/[tipo]/[id]" options={{ title: 'Compartir' }} />

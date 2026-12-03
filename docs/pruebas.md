@@ -109,6 +109,7 @@ Las listas de arriba eran las de cada versión en el OnePlus. Desde la limpieza 
 - [ ] 1.6.0: el tema «Sistema» al pasar el móvil a oscuro (la app cambia al volver a ella), el título de la Actividad en directo sin cortar, encuadrar la foto con los dedos, un peso solo de hoy y un ejercicio solo de hoy.
 - [ ] 1.6.1: la cabecera transparente, con lo de debajo desenfocado al desplazarse, en las pestañas y en los detalles; que nada empiece tapado por ella (Historial con su selector, Pesajes, el entreno, Ajustes); que el teclado no tape el botón de abajo en una pantalla con uno (el editor de un ejercicio, «Cambiar peso»), y la caminata, los mapas y la foto con la cabecera de siempre.
 - [ ] 1.6.2: que «Hay una copia más nueva» no vuelva a salir sin haber usado otro móvil (unos días marcando la dieta, saliendo y volviendo a la app), y que las rutas de Mis rutas, las gráficas de progreso y las fotos se abran siempre dibujadas.
+- [ ] 1.6.3: al entrar en una ruta, en una caminata del historial y en un entreno, que la cabecera no cambie al cargar.
 - [ ] Unos sprints con la recta marcada, para ver si el GPS del iPhone los mide (PLAN.md §13, «Pendientes sin versión»).
 
 **En el Android**, solo si vuelve a usarlo: calibrar los sprints con el GPS del chip (30.6, PLAN.md §13).

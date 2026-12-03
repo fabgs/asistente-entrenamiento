@@ -75,8 +75,35 @@ export default function RouteScreen() {
     };
   });
 
-  if (data === undefined) return <Loading />;
-  if (data === null) return <EmptyState icon="map-marker-off-outline" title="No se encontró esta ruta" text="Puede que se borrara." />;
+  // The header as it will be from the first frame (1.6.3): set once the route had loaded, its
+  // button popped in after the screen was already drawn.
+  const header = (onMenu?: () => void) => (
+    <Stack.Screen
+      options={{
+        headerRight: () => (
+          <HeaderActions>
+            <IconButton icon="dots-vertical" label="Más acciones" onPress={onMenu ?? (() => undefined)} />
+          </HeaderActions>
+        ),
+      }}
+    />
+  );
+  if (data === undefined) {
+    return (
+      <>
+        {header()}
+        <Loading />
+      </>
+    );
+  }
+  if (data === null) {
+    return (
+      <>
+        <Stack.Screen options={{ headerRight: undefined }} />
+        <EmptyState icon="map-marker-off-outline" title="No se encontró esta ruta" text="Puede que se borrara." />
+      </>
+    );
+  }
   const { today, route, times, places, active, walks } = data;
   const { best, last, chart } = routeRecords(times, routeCloses(route.segments));
 
@@ -148,16 +175,7 @@ export default function RouteScreen() {
           </BottomBar>
         ) : undefined
       }>
-      <Stack.Screen
-        options={{
-          title: '',
-          headerRight: () => (
-            <HeaderActions>
-              <IconButton icon="dots-vertical" label="Más acciones" onPress={menu} />
-            </HeaderActions>
-          ),
-        }}
-      />
+      {header(menu)}
       <View style={{ gap: spacing.xs }}>
         <EditableTitle value={route.name} onEdit={rename} />
         <AppText variant="secondary">

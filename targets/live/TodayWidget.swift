@@ -375,13 +375,15 @@ struct TodayWidgetContent: View {
   /** The icon on a disc of the accent colour; done, the disc is full and the icon a tick. */
   private func icon(_ item: TodaySnapshot.Item, done: Bool, size: CGFloat) -> some View {
     ZStack {
+      // Only the disc takes the tint of a tinted home screen: with the icon in it too, the tick would
+      // be lost on its full disc.
       Circle().fill(done ? palette.accent : palette.accent.opacity(0.16))
+        .widgetAccentable()
       Image(systemName: done ? "checkmark" : (todaySymbols[item.icon] ?? "dumbbell.fill"))
         .font(.system(size: size * 0.47, weight: .bold))
         .foregroundStyle(done ? palette.background : palette.accent)
     }
     .frame(width: size, height: size)
-    .widgetAccentable()
   }
 
   /**

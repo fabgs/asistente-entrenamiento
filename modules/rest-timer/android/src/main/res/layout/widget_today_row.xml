@@ -1,27 +1,41 @@
+<!-- One line: the icon on its disc, the name and, at the end, the detail. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
   android:gravity="center_vertical"
   android:orientation="horizontal"
-  android:paddingTop="5dp"
-  android:paddingBottom="5dp">
+  android:paddingTop="3dp"
+  android:paddingBottom="3dp">
 
-  <ImageView
-    android:id="@+id/widget_row_icon"
-    android:layout_width="18dp"
-    android:layout_height="18dp"
-    android:importantForAccessibility="no" />
+  <FrameLayout
+    android:layout_width="22dp"
+    android:layout_height="22dp">
+
+    <ImageView
+      android:id="@+id/widget_row_disc"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:importantForAccessibility="no"
+      android:src="@drawable/widget_today_disc" />
+
+    <ImageView
+      android:id="@+id/widget_row_icon"
+      android:layout_width="13dp"
+      android:layout_height="13dp"
+      android:layout_gravity="center"
+      android:importantForAccessibility="no" />
+  </FrameLayout>
 
   <TextView
     android:id="@+id/widget_row_name"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
-    android:layout_marginStart="10dp"
+    android:layout_marginStart="8dp"
     android:layout_weight="1"
     android:ellipsize="end"
+    android:fontFamily="sans-serif-medium"
     android:maxLines="1"
-    android:textSize="14sp"
-    android:textStyle="bold" />
+    android:textSize="14sp" />
 
   <TextView
     android:id="@+id/widget_row_detail"
@@ -30,13 +44,4 @@
     android:layout_marginStart="8dp"
     android:maxLines="1"
     android:textSize="12sp" />
-
-  <ImageView
-    android:id="@+id/widget_row_done"
-    android:layout_width="18dp"
-    android:layout_height="18dp"
-    android:layout_marginStart="8dp"
-    android:contentDescription="@string/today_widget_done"
-    android:src="@drawable/ic_widget_done"
-    android:visibility="gone" />
 </LinearLayout>

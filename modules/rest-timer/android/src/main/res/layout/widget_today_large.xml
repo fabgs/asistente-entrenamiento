@@ -1,0 +1,142 @@
+<!-- The tall widget: the date, today's list and, at the bottom, the days that follow. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <!-- The card: images, so their colour can be the app's (a colour filter keeps the round corners). -->
+  <ImageView
+    android:id="@+id/widget_background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:src="@drawable/widget_today_bg"
+    android:tint="#171B22" />
+
+  <ImageView
+    android:id="@+id/widget_shine"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:alpha="0.07"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:src="@drawable/widget_today_shine" />
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+      android:id="@+id/widget_label"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:includeFontPadding="false"
+      android:letterSpacing="0.06"
+      android:maxLines="1"
+      android:text="@string/today_widget_label"
+      android:textAllCaps="true"
+      android:textColor="#4ADE80"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/widget_day"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:includeFontPadding="false"
+      android:maxLines="1"
+      android:paddingTop="2dp"
+      android:paddingBottom="10dp"
+      android:textColor="#F2F4F7"
+      android:textSize="22sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/widget_empty"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:includeFontPadding="false"
+      android:text="@string/today_widget_open"
+      android:textColor="#F2F4F7"
+      android:textSize="15sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/widget_next"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="2"
+      android:paddingTop="3dp"
+      android:textColor="#9AA4B2"
+      android:textSize="12sp"
+      android:visibility="gone" />
+
+    <LinearLayout
+      android:id="@+id/widget_rows"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical" />
+
+    <TextView
+      android:id="@+id/widget_more"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:includeFontPadding="false"
+      android:maxLines="1"
+      android:paddingTop="3dp"
+      android:textColor="#9AA4B2"
+      android:textSize="12sp"
+      android:visibility="gone" />
+
+    <!-- Takes what is left, so the days that follow sit at the bottom. -->
+    <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1" />
+
+    <LinearLayout
+      android:id="@+id/widget_coming"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:visibility="gone">
+
+      <ImageView
+        android:id="@+id/widget_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:alpha="0.22"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_today_line"
+        android:tint="#9AA4B2" />
+
+      <TextView
+        android:id="@+id/widget_coming_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.06"
+        android:maxLines="1"
+        android:paddingTop="10dp"
+        android:paddingBottom="5dp"
+        android:text="@string/today_widget_coming"
+        android:textAllCaps="true"
+        android:textColor="#9AA4B2"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+      <LinearLayout
+        android:id="@+id/widget_days"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

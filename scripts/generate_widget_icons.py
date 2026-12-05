@@ -32,7 +32,8 @@ ICONS = {
     'timer': 'timer-outline',
     'check': 'check-circle-outline',
     'sprint': 'run-fast',
-    'done': 'check-circle',
+    # The tick of what is done, on its disc.
+    'tick': 'check',
 }
 # Drawn mirrored, as the app draws them (MIRRORED in src/components/ui.tsx).
 MIRRORED = {'dumbbell'}

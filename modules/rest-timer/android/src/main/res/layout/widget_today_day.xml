@@ -1,0 +1,27 @@
+<!-- One of the days that follow: «Lun» and what there is. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:orientation="horizontal"
+  android:paddingTop="2dp"
+  android:paddingBottom="3dp">
+
+  <TextView
+    android:id="@+id/widget_day_name"
+    android:layout_width="38dp"
+    android:layout_height="wrap_content"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textSize="12sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/widget_day_items"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:ellipsize="end"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textSize="13sp" />
+</LinearLayout>

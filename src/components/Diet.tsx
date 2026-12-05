@@ -4,9 +4,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { DietItem, DietLogEntry } from '@/db/repositories/diet';
 import { formatNumber, NBSP } from '@/domain/format';
 import { deviation, macrosFor, type Deviation, type FoodPer100g, type Macros, type NutritionTargets } from '@/domain/nutrition';
+import { shoppingAmount, type ShoppingRow as ShoppingListRow } from '@/domain/shopping';
 import type { IsoWeekday } from '@/domain/types';
 import { colors, spacing } from '@/theme';
-import { AppText, Button, Card, DayPicker, Divider, Icon, NumberRow, ProgressBar, SectionLabel, Value } from './ui';
+import { AppText, Button, Card, CheckMark, DayPicker, Divider, Figure, Icon, NumberRow, ProgressBar, SectionLabel, Value } from './ui';
 
 export const itemMacros = (i: DietItem) => macrosFor(i, i.grams);
 
@@ -211,6 +212,35 @@ export function TickRow({
   );
 }
 
+/**
+ * A food of the shopping list (1.7.0): the whole row ticks it as bought. A square check, not the circle
+ * of Hoy: on these same names the circle means «eaten». It stays where it is once ticked, so the next
+ * one does not slide under the finger.
+ */
+export function ShoppingRow({ row, onToggle }: { row: ShoppingListRow; onToggle: () => void }) {
+  const { value, unit } = shoppingAmount(row.grams);
+  return (
+    <Pressable
+      onPress={() => {
+        Haptics.selectionAsync();
+        onToggle();
+      }}
+      android_ripple={{ color: colors.pressed }}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: row.bought }}
+      accessibilityLabel={`${row.name}, ${value} ${unit === 'kg' ? 'kilos' : 'gramos'}`}
+      style={styles.shoppingRow}>
+      <View style={styles.shoppingCheck}>
+        <CheckMark done={row.bought} />
+      </View>
+      <AppText variant="rowTitle" numberOfLines={2} style={[{ flex: 1 }, row.bought && { color: colors.muted }]}>
+        {row.name}
+      </AppText>
+      <Figure value={value} unit={unit} />
+    </Pressable>
+  );
+}
+
 /** Something eaten today off the plan (1.5.4): eaten by definition; tapping it changes or removes it. */
 export function ExtraRow({ entry, onPress }: { entry: DietLogEntry; onPress: () => void }) {
   return (
@@ -361,6 +391,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
+  // The measures of a ListRow, which cannot say it is a checkbox (as the routines of a day in Cardio).
+  shoppingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  shoppingCheck: { width: 40, alignItems: 'center' },
   // With the gap of the row, the name starts 12 dp after the circle.
   tick: { marginRight: spacing.xs },
   grams: { minWidth: 64, textAlign: 'right' },

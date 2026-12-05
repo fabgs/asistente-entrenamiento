@@ -32,6 +32,8 @@ export const BACKUP_TABLES = [
   'photo',
   'weight_change',
   'food',
+  // The foods ticked in the shopping list.
+  'shopping_tick',
   // Before the foods of its plans, and those before what was ticked of them.
   'diet_plan',
   'diet_item',

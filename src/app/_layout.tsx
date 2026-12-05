@@ -141,6 +141,7 @@ export default function RootLayout() {
           <Stack.Screen name="comido" options={{ title: 'Lo comido' }} />
           {/* Its title is its date: the screen sets it from the first frame. */}
           <Stack.Screen name="comido/[fecha]" options={{ title: '' }} />
+          <Stack.Screen name="compra" options={{ title: 'Lista de la compra' }} />
           <Stack.Screen name="pesos" options={{ title: 'Pesajes' }} />
           <Stack.Screen name="musculos" options={{ title: 'Músculos' }} />
           <Stack.Screen name="records" options={{ title: 'Récords' }} />

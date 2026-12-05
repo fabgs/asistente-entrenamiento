@@ -448,6 +448,14 @@ export const MIGRATIONS: string[] = [
   `
   ${EXERCISE_MUSCLE_FIXES}
   `,
+  // «Lista de la compra» (1.7.0): the list itself comes from the plans; what is kept is the weekdays
+  // it is for (every one, as it starts) and the foods ticked as bought.
+  `
+  CREATE TABLE shopping_tick (
+    food_id INTEGER PRIMARY KEY REFERENCES food(id) ON DELETE CASCADE
+  );
+  ALTER TABLE settings ADD COLUMN shopping_days TEXT NOT NULL DEFAULT '1234567';
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

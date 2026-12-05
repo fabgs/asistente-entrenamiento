@@ -5,8 +5,8 @@ Documentación técnica de la app: capas, pantallas y navegación, base de datos
 | | |
 |---|---|
 | Versión de la app | **1.6.5** (`versionCode` 36, `buildNumber` 36 en iOS, [app.json](app.json)) |
-| Esquema de la BD | **19** (`PRAGMA user_version`, 19 migraciones) |
-| Revisado | 2026-12-05, versión 1.6.5 (en Compartir, la foto se encuadra en una capa a pantalla completa, `FramingScreen`; de la 1.6.4, dos pantallas nuevas, `/comido` y `/comido/:fecha`, «Lo comido»; Historial como calendario con `MonthCalendar`; el icono de lo que entrena un entreno, `workoutKind` y `sessionKinds`; las teselas de `RouteMap` montadas un píxel y el pellizco de `PhotoPager` cuando se levanta un dedo). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
+| Esquema de la BD | **20** (`PRAGMA user_version`, 20 migraciones) |
+| Revisado | 2026-12-06, camino de la 1.7.0 (la lista de la compra: `/compra`, `shopping.ts` y la migración 20); 2026-12-05, versión 1.6.5 (en Compartir, la foto se encuadra en una capa a pantalla completa, `FramingScreen`; de la 1.6.4, dos pantallas nuevas, `/comido` y `/comido/:fecha`, «Lo comido»; Historial como calendario con `MonthCalendar`; el icono de lo que entrena un entreno, `workoutKind` y `sessionKinds`; las teselas de `RouteMap` montadas un píxel y el pellizco de `PhotoPager` cuando se levanta un dedo). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
 
 **Índice**: [1. Capas](#1-resumen-y-capas) · [2. Pantallas](#2-pantallas) · [3. Mapa de navegación](#3-mapa-de-navegación) · [4. Base de datos](#4-base-de-datos) · [5. Flujos](#5-flujos-principales) · [6. Segundo plano y nativo](#6-segundo-plano-y-nativo) · [7. Mantener este documento](#7-cómo-mantener-este-documento)
 
@@ -142,6 +142,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [cardio.ts](src/db/repositories/cardio.ts) | `cardio_activity`, `cardio_log` | `listCardio` (cada día y, al final, las «sin día»: `weekday` null, columna `no_day`), `cardioLogOn`, `setCardioDone`, `addCardio` (a un día o sin día), `updateCardio`, `archiveCardio`, `unarchiveCardio` |
 | [cardioSessions.ts](src/db/repositories/cardioSessions.ts) | `cardio_session`, `cardio_point`, `cardio_log` (y `cardio_activity.plan` desde los sprints) | `startCardioSession` (con la ruta a seguir), `storeTrackPoints` (guarda los puntos con su origen, `source` y `speed_accuracy`, y mueve el detector de la ruta seguida: devuelve qué avisar y si la sesión es de sprints), `addTrackPoints`, `setFollowRoute`, `pause/resumeCardioSession`, `finishCardioSession`, `setSprintLaps` (bloqueo optimista), `listSprintFixes` (los puntos fusionados y los del chip, con `gnss`), `lastTrackPoint` (el último punto, con su posición), `sprintLapFixes` (los `lap_fixes` de una sesión, una lista por sprint), `finishSprintSession`, `setCardioTitle`, `setSprintStraight(db, id, {straightM, straightEnds})` (la recta: en la sesión, en la línea de su día si está terminada y, si es la última sesión de su actividad, en la actividad; devuelve si la cambió, 1.5.2), `setSprintNumbers` (sprints, descanso y cuenta de una sesión en curso, y de su actividad; nunca menos de los hechos más uno), `cardioSessionsOn` (las sesiones terminadas un día, una fila de «Hecho» cada una), `discardCardioSession` (si la actividad tiene otra sesión ese día, el registro pasa a ella) |
 | [diet.ts](src/db/repositories/diet.ts) | `food`, `diet_item`, `diet_plan`, `diet_day_meal`, `diet_log` | `listFoods`, `createFood`, `updateFood`, `archiveFood`, `listDietItems`, `addDietItem`, `updateDietItemGrams`, `removeDietItem`/`restoreDietItem`, `copyDietDay`/`restoreDietDays`; planes de día (1.5.1): `listDietPlans`, `createDietPlan`, `renameDietPlan`, `deleteDietPlan`, `dietPlanNameTaken`; el día: `dietDayOverrides`/`setDietDayOverrides`, `dietLogOn`, `setEaten`, `eatenByDate`, `loadDietDay`; lo de hoy fuera del plan (1.5.4): `setEatenGrams` (otra cantidad de un alimento del plan), `addEatenFood`, `updateEatenGrams`, `removeEatenFood`/`restoreEatenFood`; «Lo comido» (1.6.4): `eatenDays` (cada día con algo marcado, con sus kcal y sus comidas) y, para corregir un día pasado, sea la fila del plan o no, `setLoggedGrams` y `removeLogged`/`restoreLogged` (al restaurar, `item_id` vuelve solo si su alimento sigue en el plan) |
+| [shopping.ts](src/db/repositories/shopping.ts) | `shopping_tick`, `settings.shopping_days`, `diet_item`, `food` | `loadShopping` (los alimentos de todos los planes, los días de la lista y lo marcado), `setShoppingDays`, `setBought`, `clearBought`/`restoreBought` («Desmarcar todo» y su «Deshacer») (1.7.0) |
 | [settings.ts](src/db/repositories/settings.ts) | `settings`, `profile`, `weight_log` | `getSettings`, `updateSettings`, `getProfile`, `updateProfile`, `listWeights`, `listWeightsPage`, `logWeight`, `deleteWeight`, `loadNutritionTargets` |
 | [routes.ts](src/db/repositories/routes.ts) | `route`, `cardio_session.route_*`, `follow_route_id` | `importGpxRoute` (1.4.9), `followedRoute`, `saveWalkAsRoute` (copia la línea y enlaza las caminatas que la repiten), `linkToRepeatedRoute` (al terminar), `walkRoute` (la fila o la pregunta del detalle de una caminata), `linkWalk`, `unlinkWalk`, `setRouteDeclined`, `routeList`, `routeTimes`, `renameRoute`, `deleteRoute`, `routeCount`, `routeRecordOf` (¿mejoró el mejor tiempo de su ruta?, 1.4.10) |
 | [photos.ts](src/db/repositories/photos.ts) | `photo` | `addPhoto`, `listPhotos` (por orden en que se hicieron), `listRoutePhotos` (las de todas las caminatas de una ruta), `getPhoto`, `deletePhoto`, `photoFilesOf`, `allPhotoFiles` |
@@ -177,6 +178,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [routes.ts](src/domain/routes.ts) | Mis rutas: ¿repite una caminata una ruta? (`routeMatch`: salida y llegada, distancia, celdas de 25 m, sentido; `bestRouteMatch`), por qué una vez no compite por el mejor (`exclusionOf`), comparación con las anteriores y sus textos (`visitLines`, `routeRecords`, `routeQuestion`) y el récord de una ruta (`routeRecordText`, 1.4.10) |
 | [zoom.ts](src/domain/zoom.ts) | Geometría del zoom de las fotos (worklets): encaje, límites, pellizco sobre los dedos, página tras deslizar; el encuadre de la foto de la imagen para compartir (1.6.0: `PhotoFrame`, `coverRect`, `dragFrame`, `zoomFrame`) |
 | [progress.ts](src/domain/progress.ts) | Volumen, récords, 1RM estimado (Epley, hasta 12 reps), escalas de ejes, agrupar por meses, y la fecha de un día como título (`formatDayTitle`: «Jue 3 dic», 1.6.4) |
+| [shopping.ts](src/domain/shopping.ts) | La lista de la compra (1.7.0): `shoppingList` (la suma de cada alimento en los planes de los días de la semana elegidos, por nombre sin tildes, con su marca), `shoppingAmount` («840 g», «1,26 kg»), `shoppingLabel` («Quedan 15») y `shoppingText` (lo que falta, para enviar); `parseShoppingDays`/`serializeShoppingDays` |
 | [calendar.ts](src/domain/calendar.ts) | El mes de Historial como calendario (1.6.4): `monthGrid` (semanas de lunes a domingo), `shiftMonth`, `monthRange` (del mes de lo primero registrado al de hoy) y `dayToOpen` (hoy, o el último día con algo de otro mes) |
 | [workoutKind.ts](src/domain/workoutKind.ts) | Lo que entrena un entreno o un día de rutinas, para su icono (1.6.4): `workoutKind` (Empuje, Tirón, Torso, Pierna, Cuerpo completo o Core, de sus series por patrón de movimiento, con el 75 % como «casi todo») y `workoutKinds` (por grupos) |
 | [cardioPlan.ts](src/domain/cardioPlan.ts) | Planes LISS/MISS/HIIT → fases y alarmas; `sharesLockCountdown` |
@@ -243,7 +245,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [TabStack.tsx](src/components/TabStack.tsx) | El layout de cada pestaña (1.5.6): un `Stack` de una pantalla con su título, para tener cabecera nativa (las pestañas JS ya no dibujan la suya); en iOS, además, la altura de la barra nativa para el Snackbar (`setNativeTabBarHeight`: el área segura de la pestaña) |
 | [CopySync.tsx](src/components/CopySync.tsx) | Dos móviles (1.5.6): `offerNewerCopy` y el diálogo «Hay una copia más nueva»; montado en la raíz, sube lo cambiado al salir de la app y busca una copia más nueva al volver |
 | [DatePicker.tsx](src/components/DatePicker.tsx) · [datePick.ts](src/components/datePick.ts) | `pickDate` (1.5.6): el diálogo de fecha u hora de Android, o en iOS una hoja con la rueda del sistema y «Listo» (`DatePickerHost`, en la raíz). Lo usan `TimeField`, `DateField` y la fecha de nacimiento |
-| [Diet.tsx](src/components/Diet.tsx) | Piezas de la pestaña Dieta (1.5.1): rejillas `PlanTotals` (frente a objetivos) y `EatenTotals` (lo comido frente al plan), `FoodRow` (editar) y `TickRow` (marcar; mantenerla pulsada, la cantidad de hoy, 1.5.4), `ExtraRow` (lo comido fuera del plan, 1.5.4), `EatenRow` (algo comido un día pasado, 1.6.4), `MealTickHeader`, `GramsEditor`, `CopyDays`. `EatenTotals` sirve también frente a los objetivos (`against`) |
+| [Diet.tsx](src/components/Diet.tsx) | Piezas de la pestaña Dieta (1.5.1): rejillas `PlanTotals` (frente a objetivos) y `EatenTotals` (lo comido frente al plan), `FoodRow` (editar) y `TickRow` (marcar; mantenerla pulsada, la cantidad de hoy, 1.5.4), `ExtraRow` (lo comido fuera del plan, 1.5.4), `EatenRow` (algo comido un día pasado, 1.6.4), `ShoppingRow` (un alimento de la lista de la compra, con casilla cuadrada, 1.7.0), `MealTickHeader`, `GramsEditor`, `CopyDays`. `EatenTotals` sirve también frente a los objetivos (`against`) |
 | [BodyMap.tsx](src/components/BodyMap.tsx) · [MuscleWeek.tsx](src/components/MuscleWeek.tsx) · [MusclePicker.tsx](src/components/MusclePicker.tsx) | Silueta (única que importa la librería); «Músculos» del Perfil en dos modos (Esta semana · Últimos días) y la silueta del resumen; leyenda (`HeatLegend`, también la del mapa de calor, con su rampa); hoja de músculos |
 | [WeightSheet.tsx](src/components/WeightSheet.tsx) | Hoja de un pesaje |
 | [DataSettings.tsx](src/components/DataSettings.tsx) | Secciones de Ajustes: copia de seguridad y modo pruebas |
@@ -268,7 +270,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [(tabs)/(hoy)/index.tsx](src/app/(tabs)/(hoy)/index.tsx) | `/` | Fecha larga («Martes, 3 de noviembre») | **Hoy**: lo que toca, lo hecho y «hacer otra cosa» |
 | [(tabs)/rutinas/index.tsx](src/app/(tabs)/rutinas/index.tsx) | `/rutinas` | Rutinas | Semana, rutinas con pesos y sugerencias, accesos a editores |
 | [(tabs)/historial/index.tsx](src/app/(tabs)/historial/index.tsx) | `/historial` | Historial | Entrenos · Ejercicios · Cardio, por meses; en Cardio, la fila «Mis rutas». Con el botón de la cabecera, un mes como calendario y el día elegido debajo (1.6.4) |
-| [(tabs)/dieta/index.tsx](src/app/(tabs)/dieta/index.tsx) | `/dieta` | Dieta | «Hoy»: lo de hoy para marcarlo y cambiar su plan. «Planes»: los siete días y los planes de día, con totales frente a objetivos. En Hoy, «Esta semana» y «Días anteriores» llevan a lo comido (1.6.4) |
+| [(tabs)/dieta/index.tsx](src/app/(tabs)/dieta/index.tsx) | `/dieta` | Dieta | «Hoy»: lo de hoy para marcarlo y cambiar su plan. «Planes»: los siete días y los planes de día, con totales frente a objetivos. En Hoy, «Esta semana» y «Días anteriores» llevan a lo comido (1.6.4); en las dos, «Lista de la compra» (1.7.0) |
 | [(tabs)/perfil/index.tsx](src/app/(tabs)/perfil/index.tsx) | `/perfil` | Perfil | Músculos (esta semana o últimos días), Récords, peso, objetivos, mis datos |
 | [workout/[sessionId].tsx](src/app/workout/[sessionId].tsx) | `/workout/:sessionId` | Nombre de la rutina o «Ejercicio suelto» («Entrenando» mientras carga) | Modo entrenamiento: lista · serie · descanso |
 | [workout/resumen/[sessionId].tsx](src/app/workout/resumen/[sessionId].tsx) | `/workout/resumen/:sessionId` · `?nuevo=1` recién terminado | Vacío (título editable en la página) o «Corregir series» | Resumen, sugerencias, corregir o borrar |
@@ -296,6 +298,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [alimento/[id].tsx](src/app/alimento/[id].tsx) | `/alimento/:id` · `/alimento/nuevo?nombre=` | «Alimento» o «Nuevo alimento» | Editor de alimento |
 | [comido.tsx](src/app/comido.tsx) | `/comido` | Lo comido | Cada día con algo marcado en Dieta, por meses y el último arriba, con sus kcal y sus comidas (1.6.4) |
 | [comido/[fecha].tsx](src/app/comido/[fecha].tsx) | `/comido/:fecha` (`AAAA-MM-DD`) | La fecha («Jue 3 dic») | Un día como se comió: el total frente a los objetivos de ahora y cada comida; corregir gramos, quitar o añadir (1.6.4) |
+| [compra.tsx](src/app/compra.tsx) | `/compra` | Lista de la compra | La suma de los planes de los días de la semana elegidos, una fila por alimento, para marcar lo comprado y compartir lo que falta (1.7.0) |
 | [ajustes.tsx](src/app/ajustes.tsx) | `/ajustes` | Ajustes | Entrenamiento, sugerencias de peso, recordatorio, permisos, apariencia (tema y color), copia, modo pruebas (GitHub y modo pruebas, solo con las opciones de administrador) |
 | [cifrado.tsx](src/app/cifrado.tsx) | `/cifrado` | «Cifrar las copias» o «Cambiar la contraseña» | Contraseña de las copias |
 | [dev/componentes.tsx](src/app/dev/componentes.tsx) | `/dev/componentes` | Componentes | Catálogo de componentes; solo `__DEV__` (en release redirige a `/`) |
@@ -334,7 +337,7 @@ Notación: **→** navega (`push` salvo que se diga), **↩** vuelve (`back`), *
 #### Dieta · `/dieta`
 - **Llega desde**: pestaña; fila «Dieta» de Hoy (1.5.1).
 - **Vistas** (1.5.1, segmentado «Hoy · Planes»; abre en Hoy): en **Hoy**, la fila del plan del día abre la hoja «Plan de hoy», y cada alimento y cada cabecera de comida marcan o desmarcan (`setEaten`); mantener pulsado un alimento abre la hoja de su cantidad de hoy, y cada comida termina en «Añadir alimento» (1.5.4). **Planes** es el editor: `DayPicker` y los chips de los planes de día.
-- **Lleva a**: ⋮ «Objetivos del día» → `/objetivos`, «Catálogo de alimentos» → `/alimentos`; en Planes, «Completa tu perfil para ver objetivos» → `/perfil` y «Añadir alimento» de una comida → `/alimentos?pickDay=N&pickMeal=…` (o `?pickPlan=:id` con un plan de día a la vista); en Hoy (1.5.4), «Añadir alimento» de una comida y «Añadir en otra comida» (las que hoy no tienen nada; con varias, primero la hoja «¿En qué comida?») → `/alimentos?pickDate=<hoy>&pickMeal=…`; cada día de «Esta semana» → `/comido/:fecha` y la fila «Días anteriores» → `/comido` (1.6.4).
+- **Lleva a**: «Lista de la compra» (al final de Hoy y de Planes, 1.7.0) → `/compra`; ⋮ «Objetivos del día» → `/objetivos`, «Catálogo de alimentos» → `/alimentos`; en Planes, «Completa tu perfil para ver objetivos» → `/perfil` y «Añadir alimento» de una comida → `/alimentos?pickDay=N&pickMeal=…` (o `?pickPlan=:id` con un plan de día a la vista); en Hoy (1.5.4), «Añadir alimento» de una comida y «Añadir en otra comida» (las que hoy no tienen nada; con varias, primero la hoja «¿En qué comida?») → `/alimentos?pickDate=<hoy>&pickMeal=…`; cada día de «Esta semana» → `/comido/:fecha` y la fila «Días anteriores» → `/comido` (1.6.4).
 - **Capas**: hoja «Plan de hoy» (el día de la semana, los planes de día y «Como otro día»; elegir cambia el plan de hoy, Snackbar «Deshacer»). En Planes: ⋮ «Copiar el <día> a…» o «Copiar a un día…» (si el plan tiene alimentos) → hoja de días, y con un plan de día «Cambiar nombre» (diálogo de texto) y «Borrar plan» (diálogo); chip «+ Plan de día» → hoja «Nuevo plan de día»; tocar un alimento → hoja de gramos con «Guardar» y «Quitar» (Snackbar «Deshacer»). En Hoy (1.5.4): mantener pulsado un alimento → hoja de gramos «solo hoy» (`setEatenGrams`, que lo marca si no lo estaba); tocar algo comido fuera del plan → hoja de gramos con «Quitar» (Snackbar «Quitado de hoy» con «Deshacer»); la pista de un solo uso «Mantén pulsado un alimento…» (`hint:diet-amount`) hasta abrir esa hoja una vez. El ⋮ es un botón fijo de la cabecera que llama a la última versión del menú por una ref, porque sus acciones cambian con la vista y el plan elegidos.
 
 #### Perfil · `/perfil`
@@ -475,6 +478,11 @@ Notación: **→** navega (`push` salvo que se diga), **↩** vuelve (`back`), *
 - **Lleva a**: «Añadir alimento» → hoja «¿En qué comida?» → `/alimentos?pickDate=<fecha>&pickMeal=…` (al añadir, ↩ aquí).
 - **Capas**: tocar un alimento → hoja de sus gramos de ese día (`setLoggedGrams`) con «Quitar» (`removeLogged`; Snackbar «Quitado de ese día» con «Deshacer» → `restoreLogged`); hoja «¿En qué comida?». El título es la fecha desde el primer fotograma (`formatDayTitle`); sin nada marcado, «Nada marcado este día» y «Añadir alimento».
 
+#### Lista de la compra · `/compra`
+- **Llega desde**: Dieta, fila «Lista de la compra» al final de Hoy y de Planes (1.7.0).
+- **Lleva a**: nada. Compartir (cabecera) abre la hoja del sistema con el texto (`Share.share`, de React Native; `expo-sharing` solo comparte ficheros).
+- **Capas**: Snackbar «Lista desmarcada» con «Deshacer» (`clearBought` → `restoreBought`); «No queda nada por comprar» al compartir con todo marcado. `DayPicker` múltiple («Comprar para», `setShoppingDays`); cada fila es una casilla (`setBought`). Sin días, «Ningún día elegido»; con días sin alimentos, «Nada que comprar». El botón de la cabecera está desde el primer fotograma.
+
 #### Ajustes · `/ajustes`
 - **Llega desde**: engranaje del Perfil; etiqueta «Pruebas» de Hoy.
 - **Lleva a**: «Cifrar las copias» / «Copias cifradas» → `/cifrado`; modo pruebas: «Reiniciar datos ahora» y «Cargar datos de prueba (Excel)» ⤒; «Añadir caminata de prueba» / «Añadir sprints de prueba» → `/cardio-sesion/:id`; «Catálogo de componentes» → `/dev/componentes` (estas tres y «Cargar datos de prueba», solo en desarrollo). Las filas de permisos piden el permiso o abren el ajuste de Android correspondiente (`expo-intent-launcher`).
@@ -540,6 +548,7 @@ flowchart LR
     AL["Alimento"]
     COM["Lo comido<br/>/comido"]
     CD["Día comido<br/>/comido/:fecha"]
+    COMP["Lista de la compra<br/>/compra"]
   end
   subgraph CONF["Ajustes"]
     AJ["Ajustes"]
@@ -606,6 +615,7 @@ flowchart LR
   DIE --> PER
   DIE --> COM
   DIE --> CD
+  DIE --> COMP
   COM --> CD
   CD --> ALS
   OBJ --> PER
@@ -757,6 +767,7 @@ flowchart TD
   AL["Alimento<br/>/alimento/:id o nuevo"]
   COM["Lo comido<br/>/comido"]
   CD["Día comido<br/>/comido/:fecha"]
+  COMP["Lista de la compra<br/>/compra"]
   HIS["Historial · calendario"]
   AJ["Ajustes<br/>/ajustes"]
   CIF["Cifrar las copias<br/>/cifrado"]
@@ -780,6 +791,7 @@ flowchart TD
   DIE -->|"Completa tu perfil"| PER
   DIE -->|"Días anteriores"| COM
   DIE -->|"un día de Esta semana"| CD
+  DIE -->|"Lista de la compra"| COMP
   COM -->|"un día"| CD
   HIS -->|"fila Dieta del día elegido"| CD
   CD -->|"Añadir alimento ?pickDate, &pickMeal"| ALS
@@ -856,6 +868,7 @@ erDiagram
   diet_plan |o--o{ diet_item : "plan de día (NULL = día de la semana)"
   diet_plan |o--o{ diet_day_meal : "comida de una fecha"
   food ||--o{ diet_log : "comido"
+  food ||--o| shopping_tick : "comprado"
   diet_item |o--o{ diet_log : "marcado (NULL = fuera del plan)"
 
   profile {
@@ -1114,6 +1127,9 @@ erDiagram
     INTEGER item_id FK "ON DELETE SET NULL"
     INTEGER created_at
   }
+  shopping_tick {
+    INTEGER food_id PK "FK, ON DELETE CASCADE"
+  }
 ```
 
 ### 4.3 Qué guarda cada tabla
@@ -1137,6 +1153,7 @@ erDiagram
 | `route` | Una caminata guardada como ruta (Mis rutas, 1.4.8) | Su propia copia de la línea (`path`, con sus tramos), la distancia y el desnivel: borrar la caminata de la que salió no la cambia. No guarda de qué caminata salió ni el mejor tiempo: se calcula con sus caminatas al leer. |
 | `cardio_point` | Puntos GPS de la sesión en curso | Se borran al terminar. No van en la copia. `source` (1.5.2): 0 = la ubicación fusionada de expo-location, 1 = el GPS del chip (solo en los sprints, que guardan las dos); `speed_accuracy`, cuánto se fía el chip de su velocidad (m/s). En un punto del chip, `received_at` no es cuándo llegó: `received_at − t` es cuánto va su hora GPS por detrás del reloj de los toques (diagnóstico). |
 | `photo` | Fotos de una sesión de cardio o de un entreno (exactamente uno, con `CHECK`) | `file` es el nombre de su copia reducida en `Documents/photos/`; la fila va en la copia, la imagen no. `taken_at` y `lat`/`lon` (su sitio en la ruta) cuando se saben. Borrar la sesión borra las filas (también en el repositorio, sin depender de `foreign_keys`) y la pantalla borra los ficheros (`deletingPhotosOf`). |
+| `shopping_tick` (1.7.0) | Los alimentos marcados como comprados en la lista de la compra | La lista no se guarda: sale de `diet_item` y de los días de `settings.shopping_days` («1234567»). Una marca es del alimento, sin cantidad ni fecha. |
 | `food` / `diet_item` | Alimentos (macros por 100 g) y lo que se come en cada plan | Borrar un alimento lo archiva: sigue en los días que lo usan. Un alimento de un plan de día (`plan_id`) guarda en `weekday` un 1 de relleno; el repositorio da `weekday = null`. |
 | `diet_plan` / `diet_day_meal` / `diet_log` (1.5.1) | Planes de día del usuario; las comidas de una fecha que siguen otro plan que el de su día; lo marcado como comido | Sin fila en `diet_day_meal`, una comida sigue el día de la semana de su fecha. `diet_log` copia comida, alimento y gramos al marcar: el plan puede cambiar después, lo comido no. Las marcas de **hoy** sí siguen al plan (gramos, salvo si se cambiaron en Hoy, 1.5.4) y se van con el alimento que sale de él. `item_id` NULL es lo comido fuera del plan: añadido en Hoy (1.5.4) o, en días anteriores, un alimento que salió del plan después. |
 
@@ -1167,6 +1184,7 @@ erDiagram
 | 17 | 1.5.4 | `workout_session.next_extra` (`DEFAULT 0`): la serie más elegida durante el descanso sobrevive a que se cierre la app |
 | 18 | 1.6.0 | `workout_session.weight_today` (JSON, null sin nada): «Cambiar peso · Solo hoy»; el slot conserva su peso y ese ejercicio no recibe sugerencia al terminar |
 | 19 | 1.6.1 | Solo datos: `EXERCISE_MUSCLE_FIXES`, los músculos de exercemus en cinco ejercicios del catálogo (Floor Press, australianas, búlgara, zancadas y peso muerto rumano), solo en los que siguen exactamente con los de la migración 9 (una tabla temporal con sus ids; uno editado o sin músculos no cambia) |
+| 20 | 1.7.0 | Tabla `shopping_tick` (`food_id` como clave, `ON DELETE CASCADE`) y `settings.shopping_days` (`DEFAULT '1234567'`): lo marcado y los días de la lista de la compra |
 
 ### 4.5 Cifrado de la base (SQLCipher)
 
@@ -1194,7 +1212,7 @@ Además, el módulo nativo usa `SharedPreferences`: posición de la burbuja (`re
 
 ### 4.7 Copia de seguridad: qué entra y cómo se restaura
 
-- **Entra** (`BACKUP_TABLES`, en orden de claves ajenas): `profile`, `settings`, `weight_log`, `exercise`, `exercise_muscle`, `routine`, `routine_weekday`, `routine_slot`, `cardio_activity`, `route` (antes de las caminatas que la apuntan), `cardio_session`, `cardio_log`, `workout_session`, `set_log`, `photo`, `weight_change`, `food`, `diet_plan` (antes de sus alimentos), `diet_item`, `diet_day_meal`, `diet_log`.
+- **Entra** (`BACKUP_TABLES`, en orden de claves ajenas): `profile`, `settings`, `weight_log`, `exercise`, `exercise_muscle`, `routine`, `routine_weekday`, `routine_slot`, `cardio_activity`, `route` (antes de las caminatas que la apuntan), `cardio_session`, `cardio_log`, `workout_session`, `set_log`, `photo`, `weight_change`, `food`, `shopping_tick`, `diet_plan` (antes de sus alimentos), `diet_item`, `diet_day_meal`, `diet_log`.
 - **No entra**: `cardio_point` (puntos de una caminata en curso), `app_meta`, las imágenes de las fotos (`Documents/photos/`: solo sus filas), todo el almacén seguro (clave de la BD, clave de las copias, token) y las `SharedPreferences` nativas.
 - **Fotos**: borrar los datos (modo pruebas, restaurar) no borra las imágenes, así que restaurar la copia en el mismo móvil las recupera. En otro móvil las filas llegan sin imagen y no se muestran (`isOnPhone`). Las imágenes que ya no tiene ninguna fila (fotos de pruebas) se quedan en la carpeta.
 - **Formato**: `{ app: 'entreno', schemaVersion, exportedAt, tables }`. Cifrada: `{ app, format: 'entreno-cifrada-1', kdf: { name: 'pbkdf2-sha256', iterations, salt }, cipher: 'AES-256-GCM', data }` (`data` = base64 de IV · texto cifrado · etiqueta).
@@ -1402,6 +1420,7 @@ Todas pasan por `queueWrite` (el plan de unos sprints, con `useSavedAtOnce`). Lo
 5. Planes de día (1.5.1): chip «+ Plan de día» → `createDietPlan` (vacío o copia del plan a la vista); ⋮ «Cambiar nombre» → `renameDietPlan`; «Borrar plan» → `deleteDietPlan` (sus alimentos y las comidas que lo seguían se van con él; lo marcado otros días se queda).
 6. Pestaña Hoy: `loadDietDay` → `dietLine` para la fila «Dieta» (no se carga con `settings.diet_in_today` apagado).
 7. **Lo comido** (1.6.4): `/comido` lista `eatenDays` (las filas de `diet_log` de todas las fechas, sumadas por día con los macros de ahora de cada alimento). `/comido/:fecha`: `dietLogOn` → `eatenDay` (por comidas, en su orden, y el total) frente a `targetMacros(loadNutritionTargets(hoy))`; no se compara con el plan, que no se guarda por fecha. Corregir: `setLoggedGrams`, `removeLogged` con «Deshacer» (`restoreLogged`) y «Añadir alimento» → `addEatenFood` con esa fecha. No toca el plan ni el día de hoy. Las mismas filas de `diet_log` viajan en la copia.
+8. **Lista de la compra** (1.7.0): `/compra` → `loadShopping` (tres lecturas: los alimentos de todos los planes con su día, `settings.shopping_days` y `shopping_tick`) → `shoppingList` (solo los planes de días de la semana, los elegidos; una fila por alimento con la suma) → `shoppingLabel`. Tocar una fila → `setBought`; los días → `setShoppingDays`; «Desmarcar todo» → `clearBought` con «Deshacer» (`restoreBought`); compartir → `shoppingText` → `Share.share`. No lee fechas ni `diet_log`: ni lo comido hoy ni el plan cambiado solo para hoy la cambian.
 5. Catálogo: búsqueda sin tildes, grupos por inicial; editor con macros por 100 g (no pueden sumar más de 100 g), kcal calculadas, nombre único; borrar archiva.
 
 ### 5.10 Perfil, músculos, récords y objetivos

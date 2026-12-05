@@ -16,6 +16,7 @@ import {
   ListGroup,
   ListRow,
   Loading,
+  ROW_ICON_INSET,
   RowIcon,
   Screen,
   Section,
@@ -380,7 +381,8 @@ export default function DietScreen() {
             </Section>
           ) : null}
 
-          <ListGroup>
+          <ListGroup inset={ROW_ICON_INSET}>
+            <ListRow left={<RowIcon name="cart-outline" />} title="Lista de la compra" onPress={() => router.push('/compra')} />
             <ListRow left={<RowIcon name="history" />} title="Días anteriores" onPress={() => router.push('/comido')} />
           </ListGroup>
         </>
@@ -460,6 +462,11 @@ export default function DietScreen() {
               </Section>
             );
           })}
+
+          {/* Of the week as it is written here: the same row as in Hoy (1.7.0). */}
+          <ListGroup>
+            <ListRow left={<RowIcon name="cart-outline" />} title="Lista de la compra" onPress={() => router.push('/compra')} />
+          </ListGroup>
         </>
       )}
 

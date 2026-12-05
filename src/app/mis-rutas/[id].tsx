@@ -1,4 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { showActions, showDialog, showPrompt, showSnackbar } from '@/components/Dialog';
 import { LineChart } from '@/components/LineChart';
@@ -59,6 +60,8 @@ export default function RouteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const routeId = Number(id);
   const db = useDb();
+  // Whether the tiles of its map are on the phone (1.7.0); null until the map has asked.
+  const [mapKept, setMapKept] = useState<boolean | null>(null);
   const { data, reload } = useLoader(async (db) => {
     const route = await getRoute(db, routeId);
     if (!route) return null;
@@ -184,7 +187,14 @@ export default function RouteScreen() {
             .join(' · ')}
         </AppText>
       </View>
-      {route.segments.flat().length >= 2 ? <RouteMap segments={route.segments} height={240} photos={places} /> : null}
+      {route.segments.flat().length >= 2 ? (
+        <View style={{ gap: spacing.xs }}>
+          <RouteMap segments={route.segments} height={240} photos={places} onKept={setMapKept} />
+          <AppText variant="caption">
+            {mapKept === null ? ' ' : mapKept ? 'Mapa guardado: lo verás sin cobertura' : 'El mapa se guarda al verlo con conexión'}
+          </AppText>
+        </View>
+      ) : null}
       {best && last ? (
         <View style={{ gap: spacing.sm }}>
           <StatRow>

@@ -11,6 +11,7 @@ import { formatAgo, formatBytes, formatDateWithYear } from '@/domain/format';
 import { localDateString } from '@/domain/schedule';
 import { useDb } from '@/hooks/data';
 import { deleteUnusedPhotos } from '@/services/photos';
+import { clearTileStore } from '@/services/tileStore';
 import {
   backupToGithub,
   downloadFromGithub,
@@ -205,6 +206,25 @@ async function openAskingPassword(text: string): Promise<OpenedBackup | null> {
   }
 }
 
+function confirmDeleteMaps(bytes: number, onDeleted: () => Promise<void>): void {
+  showDialog(
+    '¿Borrar los mapas guardados?',
+    `Ocupan ${formatBytes(bytes)}. Cada mapa se guarda otra vez al verlo con conexión; hasta entonces no se verá sin cobertura.`,
+    [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Borrar',
+        style: 'destructive',
+        onPress: async () => {
+          clearTileStore();
+          await onDeleted();
+          showSnackbar('Mapas borrados');
+        },
+      },
+    ],
+  );
+}
+
 type Task = 'export' | 'import' | 'upload' | 'restore';
 
 /**
@@ -218,6 +238,7 @@ export function BackupSection({
   devMode,
   github,
   unusedPhotos,
+  keptMapsBytes,
   onChanged,
   onReplaced,
 }: {
@@ -230,6 +251,8 @@ export function BackupSection({
   github: boolean;
   /** Pictures no session uses any more (tests, a copy restored without them). */
   unusedPhotos: { files: string[]; bytes: number };
+  /** What the map tiles kept on the phone take (1.7.0). */
+  keptMapsBytes: number;
   onChanged: () => Promise<void>;
   onReplaced: () => Promise<void>;
 }) {
@@ -343,15 +366,26 @@ export function BackupSection({
         )}
       </ListGroup>
 
-      {unusedPhotos.files.length > 0 ? (
+      {unusedPhotos.files.length > 0 || keptMapsBytes > 0 ? (
         <ListGroup inset={72}>
-          <ListRow
-            left={<RowIcon name="image-off-outline" />}
-            title="Fotos sin sesión"
-            subtitle={`${unusedPhotos.files.length === 1 ? '1 imagen' : `${unusedPhotos.files.length} imágenes`} · ${formatBytes(unusedPhotos.bytes)}`}
-            onPress={() => confirmDeleteUnused(unusedPhotos.files.length, () => deleteUnusedPhotos(db).then(onChanged))}
-            chevron={false}
-          />
+          {unusedPhotos.files.length > 0 ? (
+            <ListRow
+              left={<RowIcon name="image-off-outline" />}
+              title="Fotos sin sesión"
+              subtitle={`${unusedPhotos.files.length === 1 ? '1 imagen' : `${unusedPhotos.files.length} imágenes`} · ${formatBytes(unusedPhotos.bytes)}`}
+              onPress={() => confirmDeleteUnused(unusedPhotos.files.length, () => deleteUnusedPhotos(db).then(onChanged))}
+              chevron={false}
+            />
+          ) : null}
+          {keptMapsBytes > 0 ? (
+            <ListRow
+              left={<RowIcon name="map-check-outline" />}
+              title="Mapas guardados"
+              subtitle={`Para verlos sin cobertura · ${formatBytes(keptMapsBytes)}`}
+              onPress={() => confirmDeleteMaps(keptMapsBytes, onChanged)}
+              chevron={false}
+            />
+          ) : null}
         </ListGroup>
       ) : null}
 

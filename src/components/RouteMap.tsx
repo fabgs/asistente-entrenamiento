@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Image, PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import type { LatLon } from '@/domain/gps';
-import { fitView, fitViewExact, osmTileUrl, outline, TILE_USER_AGENT, tilesFor, toScreen } from '@/domain/mapView';
+import { fitView, fitViewExact, outline, tilesFor, toScreen } from '@/domain/mapView';
 import { thinSegments } from '@/domain/progress';
 import { useLayoutSize } from '@/hooks/layout';
 import type { Palette } from '@/domain/palette';
+import { isTileKept } from '@/services/tileStore';
 import { attributionType, colors, isDark, radius } from '@/theme';
+import { MapTile } from './MapTile';
 import { AppText, Icon } from './ui';
-
-const tileSource = (z: number, x: number, y: number) => ({ uri: osmTileUrl(z, x, y), headers: { 'User-Agent': TILE_USER_AGENT } });
 
 /** Darkens the light tiles to sit in the dark mode (the 3D map uses raster-brightness-max 0.62); the light mode shows them as they are. */
 const VEIL = isDark ? 0.38 : 0;
@@ -26,7 +26,8 @@ const TILE_BLEED = 1 / PixelRatio.get();
 type FitInset = { top?: number; bottom?: number; left?: number; right?: number };
 
 /**
- * A route drawn over map tiles; without internet only the line shows, over the app background.
+ * A route drawn over map tiles, which stay on the phone once seen (MapTile): without internet the
+ * map is what was kept of it, and where nothing was, the line over the app background.
  * `cursor` marks a moment of the walk (from its chart); `onPress` opens the full map; `corner`
  * holds small buttons over the top-right corner.
  */
@@ -38,6 +39,7 @@ export function RouteMap({
   corner,
   rounded = true,
   onTilesLoaded,
+  onKept,
   fitInset,
   fitPadding = 24,
   lineWidth = 5,
@@ -63,6 +65,8 @@ export function RouteMap({
   rounded?: boolean;
   /** Called once every tile has loaded or failed (for capturing the map as an image). */
   onTilesLoaded?: () => void;
+  /** Whether every tile of the map is on the phone, when that is known and when it changes. */
+  onKept?: (kept: boolean) => void;
   /** Space kept free around the route (e.g. for text drawn over the map). */
   fitInset?: FitInset;
   /** Margin around the route inside that space. */
@@ -124,6 +128,7 @@ export function RouteMap({
             height={height}
             cursor={cursor}
             onTilesLoaded={onTilesLoaded}
+            onKept={onKept}
             fitInset={fitInset}
             fitPadding={fitPadding}
             lineWidth={lineWidth}
@@ -154,6 +159,7 @@ function MapContent({
   height,
   cursor,
   onTilesLoaded,
+  onKept,
   fitInset = {},
   fitPadding,
   lineWidth,
@@ -176,6 +182,7 @@ function MapContent({
   height: number;
   cursor: LatLon | null;
   onTilesLoaded?: () => void;
+  onKept?: (kept: boolean) => void;
   fitInset?: FitInset;
   fitPadding: number;
   lineWidth: number;
@@ -197,6 +204,7 @@ function MapContent({
   const view = { ...fitted, originX: fitted.originX - left / fitted.scale, originY: fitted.originY - top / fitted.scale };
   const tiles = tilesFor(view, width, height, detail);
   const [settled, setSettled] = useState(0);
+  const [, setSaved] = useState(0);
   const at = (p: LatLon) => toScreen(view, p);
   const start = points.length > 0 ? at(points[0]) : null;
   const end = points.length > 0 ? at(points[points.length - 1]) : null;
@@ -211,15 +219,20 @@ function MapContent({
   useEffect(() => {
     if (allSettled) onTilesLoaded?.();
   }, [allSettled, onTilesLoaded]);
+  const allKept = onKept ? tiles.every(isTileKept) : false;
+  useEffect(() => {
+    onKept?.(allKept);
+  }, [allKept, onKept]);
 
   return (
     <>
       {tiles.map((t) => (
-        <Image
+        <MapTile
           key={`${t.zoom}/${t.x}/${t.y}/${t.left}`}
-          source={tileSource(t.zoom, t.x, t.y)}
-          onLoadEnd={onTilesLoaded ? () => setSettled((n) => n + 1) : undefined}
-          style={{ position: 'absolute', left: t.left, top: t.top, width: t.size + TILE_BLEED, height: t.size + TILE_BLEED }}
+          tile={t}
+          bleed={TILE_BLEED}
+          onSettled={onTilesLoaded ? () => setSettled((n) => n + 1) : undefined}
+          onKept={onKept ? () => setSaved((n) => n + 1) : undefined}
         />
       ))}
       {/* Darkens the light map so it sits in the dark mode and the route stands out. */}

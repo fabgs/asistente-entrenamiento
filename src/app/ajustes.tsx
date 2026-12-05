@@ -31,6 +31,7 @@ import { addTap, TAP_GAP_MS, tapOutcome, tapsLeftText, type Taps } from '@/domai
 import { useDb, useLoader } from '@/hooks/data';
 import { githubToken, hasBackupPassword } from '@/services/backup';
 import { unusedPhotos } from '@/services/photos';
+import { tileStoreBytes } from '@/services/tileStore';
 import { rescheduleDailyReminders } from '@/services/dailyReminder';
 import {
   ANDROID_ALARM_SETTINGS,
@@ -55,6 +56,7 @@ interface Loaded {
   /** The copy in GitHub and test mode show (seven taps on the version). */
   admin: boolean;
   unusedPhotos: { files: string[]; bytes: number };
+  keptMapsBytes: number;
   /** A workout or a cardio session in progress: the theme cannot change (it restarts the app). */
   inProgress: boolean;
 }
@@ -68,6 +70,7 @@ const load = async (db: Db): Promise<Loaded> => ({
   ownIncrements: await countOwnIncrements(db),
   admin: await getAdminOptions(db),
   unusedPhotos: await unusedPhotos(db),
+  keptMapsBytes: tileStoreBytes(),
   inProgress: (await getActiveSession(db)) !== null || (await getActiveCardioSession(db)) !== null,
 });
 
@@ -187,6 +190,7 @@ function SettingsList({ data, reload, onReplaced }: { data: Loaded; reload: () =
         devMode={settings.devMode}
         github={admin}
         unusedPhotos={data.unusedPhotos}
+        keptMapsBytes={data.keptMapsBytes}
         onChanged={reload}
         onReplaced={onReplaced}
       />

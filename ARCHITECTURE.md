@@ -4,9 +4,9 @@ Documentación técnica de la app: capas, pantallas y navegación, base de datos
 
 | | |
 |---|---|
-| Versión de la app | **1.6.4** (`versionCode` 35, `buildNumber` 35 en iOS, [app.json](app.json)) |
+| Versión de la app | **1.6.5** (`versionCode` 36, `buildNumber` 36 en iOS, [app.json](app.json)) |
 | Esquema de la BD | **19** (`PRAGMA user_version`, 19 migraciones) |
-| Revisado | 2026-12-05, versión 1.6.4 (dos pantallas nuevas, `/comido` y `/comido/:fecha`, «Lo comido»; Historial como calendario con `MonthCalendar`; el icono de lo que entrena un entreno, `workoutKind` y `sessionKinds`; las teselas de `RouteMap` montadas un píxel y el pellizco de `PhotoPager` cuando se levanta un dedo). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
+| Revisado | 2026-12-05, versión 1.6.5 (en Compartir, la foto se encuadra en una capa a pantalla completa, `FramingScreen`; de la 1.6.4, dos pantallas nuevas, `/comido` y `/comido/:fecha`, «Lo comido»; Historial como calendario con `MonthCalendar`; el icono de lo que entrena un entreno, `workoutKind` y `sessionKinds`; las teselas de `RouteMap` montadas un píxel y el pellizco de `PhotoPager` cuando se levanta un dedo). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
 
 **Índice**: [1. Capas](#1-resumen-y-capas) · [2. Pantallas](#2-pantallas) · [3. Mapa de navegación](#3-mapa-de-navegación) · [4. Base de datos](#4-base-de-datos) · [5. Flujos](#5-flujos-principales) · [6. Segundo plano y nativo](#6-segundo-plano-y-nativo) · [7. Mantener este documento](#7-cómo-mantener-este-documento)
 
@@ -405,7 +405,8 @@ Notación: **→** navega (`push` salvo que se diga), **↩** vuelve (`back`), *
 
 #### Compartir · `/compartir/:tipo/:id`
 - **Llega desde**: Resumen (`tipo = entreno`); sesión de cardio terminada, caminata o sprints (`tipo = cardio`).
-- **Lleva a**: ninguna ruta. «Guardar» (galería) y «Compartir» (menú de Android); sin permiso de galería, el Snackbar abre los ajustes de la app (`Linking.openSettings`). Estilos Mapa · Foto (si la sesión tiene fotos; empieza en él) · Oscuro · Sin fondo, formato Historia · Vertical · Cuadrado (9:16, 4:5 y 1:1; no en Sin fondo) y, con varias fotos, una fila para elegir cuál; en Foto, arrastrar, pellizcar y el doble toque sobre la vista previa encuadran la foto (1.6.0, `PhotoFraming`, con su propio `GestureHandlerRootView`: la app no tiene uno en la raíz, solo el visor de fotos pone el suyo); el título se guarda en la sesión. De unos sprints (1.5.2): «6 × 36 m», Mejor y Vel. media (la del mejor sprint sobre la recta) y cada sprint con su tiempo y su velocidad; sin recta, cuántos, Mejor y Duración, y solo los tiempos. Nada de lo que midió el GPS.
+- **Lleva a**: ninguna ruta. «Guardar» (galería) y «Compartir» (menú de Android); sin permiso de galería, el Snackbar abre los ajustes de la app (`Linking.openSettings`). Estilos Mapa · Foto (si la sesión tiene fotos; empieza en él) · Oscuro · Sin fondo, formato Historia · Vertical · Cuadrado (9:16, 4:5 y 1:1; no en Sin fondo) y, con varias fotos, una fila para elegir cuál; en Foto, «Encuadrar la foto» (o tocar la vista previa) abre la capa de encuadre; el título se guarda en la sesión. De unos sprints (1.5.2): «6 × 36 m», Mejor y Vel. media (la del mejor sprint sobre la recta) y cada sprint con su tiempo y su velocidad; sin recta, cuántos, Mejor y Duración, y solo los tiempos. Nada de lo que midió el GPS.
+- **Capas**: «Encuadrar la foto» (1.6.5, `FramingScreen`): un `Modal` a pantalla completa con otra copia de la imagen, tan grande como cabe, y toda la pantalla para los gestos (`PhotoFraming`, 1.6.0, con su propio `GestureHandlerRootView`: la app no tiene uno en la raíz, solo el visor de fotos pone el suyo): arrastrar mueve la foto, pellizcar la acerca y el doble toque o «Centrar» la centran; «Listo» o Atrás la cierran. El encuadre es un valor compartido de Reanimated que leen las dos copias, así que la vista previa, que es la que se captura, ya está como se dejó. Hasta la 1.6.4 los gestos iban sobre la vista previa, dentro del scroll de la pantalla.
 
 #### Foto · `/foto/:id`
 - **Llega desde**: la tira de fotos del detalle de una sesión de cardio y del Resumen.

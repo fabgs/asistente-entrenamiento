@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -10,6 +10,7 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import { showSnackbar } from '@/components/Dialog';
 import { WalkStory, WorkoutStory, type StoryExercise, type StoryFigure, type StoryFormat, type StoryStyle } from '@/components/ShareCard';
@@ -28,6 +29,7 @@ import { splitUnit, volumeOf } from '@/domain/progress';
 import { bestSprint, lapRows } from '@/domain/sprint';
 import { walkMetric, walkSnapshot } from '@/domain/walkStats';
 import { useDb, useLoader } from '@/hooks/data';
+import { useLayoutSize } from '@/hooks/layout';
 import { canLoadMapTiles } from '@/services/network';
 import { isOnPhone, photoUri } from '@/services/photos';
 import { CENTERED, dragFrame, zoomFrame, type PhotoFrame } from '@/domain/zoom';
@@ -54,6 +56,8 @@ const CONTROLS_HEIGHT = 390;
 /** What the format and photo rows add to it, with the gap above each one. */
 const FORMAT_ROW = 72;
 const PHOTO_ROW = THUMB + 24;
+/** What «Encuadrar la foto» takes under the preview, beyond the line of text of the other looks. */
+const FRAMING_ROW = 36;
 
 /** "3 × 12 · 35 kg" when every set had the same reps, "12, 11, 10 · 35 kg" when not; "2 × 45 s" for a hold. */
 /** The duration with its units smaller than its figures, like «4220 kg» next to it. */
@@ -85,6 +89,8 @@ export default function ShareScreen() {
   // What is drawn and ready to capture: the map's tiles or the photo have loaded for this key.
   const [ready, setReady] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The photo is framed on its own screen (1.6.5), over this one.
+  const [framing, setFraming] = useState(false);
   // null while checking; without internet the map look cannot be drawn.
   const [online, setOnline] = useState<boolean | null>(null);
 
@@ -204,7 +210,7 @@ export default function ShareScreen() {
   const px = sticker ? STICKER_PX : FORMAT_PX[format];
   const size = layoutSize(px);
   // The preview takes the free height between the controls and the bottom bar.
-  const free = screenH - CONTROLS_HEIGHT - (sticker ? 0 : FORMAT_ROW) - (choosingPhoto ? PHOTO_ROW : 0);
+  const free = screenH - CONTROLS_HEIGHT - (sticker ? 0 : FORMAT_ROW) - (choosingPhoto ? PHOTO_ROW : 0) - (shownLook === 'foto' ? FRAMING_ROW : 0);
   const scale = Math.min((screenW - 2 * spacing.lg) / size.width, free / size.height);
   const looks = LOOKS.filter((l) => (l.value === 'mapa' ? hasMap : l.value === 'foto' ? hasPhotos : true)).map((l) =>
     l.value === 'mapa' ? { ...l, disabled: online === false } : l,
@@ -254,51 +260,56 @@ export default function ShareScreen() {
     </BottomBar>
   );
 
-  const preview = { width: size.width * scale, height: size.height * scale };
-  const framing = (
-    <View style={[styles.preview, preview]}>
-      {sticker ? <Checkerboard {...preview} /> : null}
-      <View style={{ width: size.width, height: size.height, transform: [{ scale }], transformOrigin: 'top left' }}>
-        {data.kind === 'walk' ? (
-          <WalkStory
-            key={drawKey}
-            ref={card}
-            width={size.width}
-            look={shownLook}
-            format={format}
-            title={shownTitle}
-            subtitle={data.subtitle}
-            segments={data.segments}
-            figures={data.figures}
-            photo={storyPhoto}
-            onMapReady={markReady}
-            onPhotoReady={markReady}
-          />
-        ) : (
-          <WorkoutStory
-            key={drawKey}
-            ref={card}
-            width={size.width}
-            look={shownLook}
-            format={format}
-            title={shownTitle}
-            subtitle={data.subtitle}
-            figures={data.figures}
-            exercises={data.exercises}
-            photo={storyPhoto}
-            onPhotoReady={markReady}
-          />
-        )}
-      </View>
-      {busy || waiting ? (
-        <View style={styles.preparing}>
-          <ActivityIndicator color={colors.primary} />
-          <AppText variant="caption" style={{ color: colors.text }}>
-            {busy ? 'Preparando la imagen…' : shownLook === 'foto' ? 'Cargando la foto…' : 'Cargando el mapa…'}
-          </AppText>
-        </View>
-      ) : null}
-    </View>
+  // The image itself: the one of this screen is the one captured; the framing screen draws another.
+  const story = (captured: boolean) =>
+    data.kind === 'walk' ? (
+      <WalkStory
+        key={drawKey}
+        ref={captured ? card : undefined}
+        width={size.width}
+        look={shownLook}
+        format={format}
+        title={shownTitle}
+        subtitle={data.subtitle}
+        segments={data.segments}
+        figures={data.figures}
+        photo={storyPhoto}
+        onMapReady={captured ? markReady : undefined}
+        onPhotoReady={captured ? markReady : undefined}
+      />
+    ) : (
+      <WorkoutStory
+        key={drawKey}
+        ref={captured ? card : undefined}
+        width={size.width}
+        look={shownLook}
+        format={format}
+        title={shownTitle}
+        subtitle={data.subtitle}
+        figures={data.figures}
+        exercises={data.exercises}
+        photo={storyPhoto}
+        onPhotoReady={captured ? markReady : undefined}
+      />
+    );
+
+  const preview = (
+    <Scaled
+      box={size}
+      scale={scale}
+      under={sticker ? <Checkerboard width={size.width * scale} height={size.height * scale} /> : null}
+      over={
+        busy || waiting ? (
+          <View style={styles.preparing}>
+            <ActivityIndicator color={colors.primary} />
+            <AppText variant="caption" style={{ color: colors.text }}>
+              {busy ? 'Preparando la imagen…' : shownLook === 'foto' ? 'Cargando la foto…' : 'Cargando el mapa…'}
+            </AppText>
+          </View>
+        ) : null
+      }>
+      {story(true)}
+    </Scaled>
   );
   return (
     <Screen footer={footer}>
@@ -335,16 +346,22 @@ export default function ShareScreen() {
 
       <View style={{ gap: spacing.sm }}>
         {storyPhoto ? (
-          <PhotoFraming frame={frame} photo={storyPhoto} box={size} scale={scale}>
-            {framing}
-          </PhotoFraming>
+          // Here the fingers scroll the screen (1.6.5): moving the photo under them fought with it.
+          <Pressable onPress={() => setFraming(true)} accessibilityRole="button" accessibilityLabel="Encuadrar la foto">
+            {preview}
+          </Pressable>
         ) : (
-          framing
+          preview
         )}
         {storyPhoto ? (
-          <AppText variant="caption" style={{ textAlign: 'center' }}>
-            Arrastra la foto para encuadrarla, pellízcala para acercarla y toca dos veces para centrarla
-          </AppText>
+          <Button
+            kind="text"
+            icon="crop"
+            title="Encuadrar la foto"
+            onPress={() => setFraming(true)}
+            disabled={busy || waiting}
+            style={{ alignSelf: 'center' }}
+          />
         ) : null}
         {sticker ? (
           <AppText variant="caption" style={{ textAlign: 'center' }}>
@@ -352,14 +369,114 @@ export default function ShareScreen() {
           </AppText>
         ) : null}
       </View>
+      {storyPhoto ? (
+        <FramingScreen visible={framing} onClose={() => setFraming(false)} frame={frame} photo={storyPhoto} box={size}>
+          {story(false)}
+        </FramingScreen>
+      ) : null}
     </Screen>
   );
 }
 
+/** The image at its size, drawn smaller: `scale` of it, in a box of what it then takes. `under` and `over` are not scaled. */
+function Scaled({
+  box,
+  scale,
+  under,
+  over,
+  children,
+}: {
+  box: { width: number; height: number };
+  scale: number;
+  under?: ReactNode;
+  over?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <View style={[styles.preview, { width: box.width * scale, height: box.height * scale }]}>
+      {under}
+      <View style={{ width: box.width, height: box.height, transform: [{ scale }], transformOrigin: 'top left' }}>{children}</View>
+      {over}
+    </View>
+  );
+}
+
 /**
- * «Foto» (1.6.0): the fingers on the preview move and zoom the photo inside the image, in units of the
- * image (the preview is scaled down); two taps centre it again. The frame is a shared value, so the
- * photo follows on the UI thread and the capture takes it where it is.
+ * «Encuadrar la foto» (1.6.5): the image as large as the screen lets it, and the whole screen moves
+ * and zooms its photo. Until then it was done on the small preview, inside the scroll of the screen:
+ * a pinch that left the image scrolled the page (seen by the user on Android). The frame is the same
+ * shared value, so the preview behind is already as it was left.
+ */
+function FramingScreen({
+  visible,
+  onClose,
+  ...body
+}: {
+  visible: boolean;
+  onClose: () => void;
+  frame: SharedValue<PhotoFrame>;
+  photo: { width: number; height: number };
+  box: { width: number; height: number };
+  children: ReactNode;
+}) {
+  const content = <FramingBody onClose={onClose} {...body} />;
+  return (
+    <Modal visible={visible} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      {/* iOS: the modal measures its own safe area, as the sheets do. */}
+      {Platform.OS === 'ios' ? <SafeAreaProvider initialMetrics={initialWindowMetrics}>{content}</SafeAreaProvider> : content}
+    </Modal>
+  );
+}
+
+function FramingBody({
+  onClose,
+  frame,
+  photo,
+  box,
+  children,
+}: {
+  onClose: () => void;
+  frame: SharedValue<PhotoFrame>;
+  photo: { width: number; height: number };
+  box: { width: number; height: number };
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const { ref, onLayout, width, height } = useLayoutSize();
+  const scale = Math.min((width - 2 * spacing.lg) / box.width, height / box.height);
+  return (
+    <View style={[styles.framing, { paddingTop: insets.top + spacing.md, paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+      {/* Everything above the buttons takes the fingers, the title and the hint too. */}
+      <PhotoFraming frame={frame} photo={photo} box={box} scale={scale}>
+        <View style={styles.framingArea}>
+          <AppText variant="heading" style={{ textAlign: 'center' }} accessibilityRole="header">
+            Encuadrar la foto
+          </AppText>
+          <View ref={ref} onLayout={onLayout} style={{ flex: 1, justifyContent: 'center' }}>
+            {width > 0 ? (
+              <Scaled box={box} scale={scale}>
+                {children}
+              </Scaled>
+            ) : null}
+          </View>
+          <AppText variant="caption" style={styles.framingHint}>
+            Arrastra la foto para moverla y pellízcala para acercarla
+          </AppText>
+        </View>
+      </PhotoFraming>
+      <View style={styles.framingBar}>
+        <Button size="lg" kind="secondary" icon="image-filter-center-focus" title="Centrar" onPress={() => frame.set(CENTERED)} style={{ flex: 1 }} />
+        <Button size="lg" icon="check" title="Listo" onPress={onClose} style={{ flex: 1 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * «Foto» (1.6.0): the fingers move and zoom the photo inside the image, in units of the image (it is
+ * drawn at `scale`); two taps centre it again. The frame is a shared value, so the photo follows on
+ * the UI thread and the capture takes it where it is. The gestures are of everything inside, not
+ * only of the image: a finger can start or end outside it.
  */
 function PhotoFraming({
   frame,
@@ -435,6 +552,10 @@ const styles = StyleSheet.create({
   thumbOn: { borderColor: colors.primary },
   thumbImage: { width: '100%', height: '100%' },
   preview: { alignSelf: 'center', borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.bg },
+  framing: { flex: 1, backgroundColor: colors.bg, gap: spacing.md },
+  framingArea: { flex: 1, gap: spacing.md },
+  framingHint: { textAlign: 'center', paddingHorizontal: spacing.lg },
+  framingBar: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg },
   preparing: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',

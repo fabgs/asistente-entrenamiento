@@ -2,6 +2,7 @@
 (the errors, and what «Comprobar el .ipa» found).
 
 Unauthenticated GitHub API (60 requests an hour). Usage: python scripts/ios_runs.py [run_id]
+Another workflow's runs: python scripts/ios_runs.py widget-preview.yml
 """
 import json
 import ssl
@@ -18,10 +19,14 @@ def get(path):
         return json.load(r)
 
 
+workflow = 'ios.yml'
+if len(sys.argv) > 1 and sys.argv[1].endswith('.yml'):
+    workflow = sys.argv.pop(1)
+
 if len(sys.argv) > 1:
     run_id = sys.argv[1]
 else:
-    runs = get(f'/repos/{REPO}/actions/workflows/ios.yml/runs?per_page=3')['workflow_runs']
+    runs = get(f'/repos/{REPO}/actions/workflows/{workflow}/runs?per_page=3')['workflow_runs']
     for r in runs:
         print(r['id'], r['head_branch'], r['status'], r['conclusion'], r['created_at'], r['updated_at'])
     if not runs:

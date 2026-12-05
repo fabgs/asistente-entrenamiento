@@ -1,0 +1,60 @@
+# El widget de Hoy del iPhone, dibujado en un Mac de GitHub con planes inventados
+# (scripts/render_widget.swift): aquí no hay Mac ni simulador, y así su diseño se ve sin instalar nada
+# en el iPhone. Tarda un par de minutos. Deja los PNG en la rama ci-previews (se pisa cada vez), que
+# se lee sin iniciar sesión: git fetch origin ci-previews. Se lanza al subir una rama preview/*.
+name: Vista previa del widget
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['preview/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: widget-preview
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  render:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app || true
+          swiftc --version
+
+      - name: Dibujar
+        run: |
+          swiftc -parse-as-library targets/live/TodayWidget.swift targets/live/TodayWidgetStore.swift \
+            scripts/render_widget.swift -o render > swift.log 2>&1 || { cat swift.log; exit 1; }
+          ./render previews
+
+      - name: Dejarlo en ci-previews
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd previews
+          git init -q -b ci-previews
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Vistas previas del widget (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-previews
+
+      # Los errores como anotaciones, que se leen por la API sin iniciar sesión.
+      - name: Errores
+        if: failure()
+        run: |
+          [ -f swift.log ] || exit 0
+          grep -E "error" swift.log | sort -u | head -9 | while IFS= read -r line; do
+            echo "::error title=swiftc::${line:0:900}"
+          done
+          true

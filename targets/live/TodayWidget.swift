@@ -100,25 +100,52 @@ private let todaySymbols: [String: String] = [
   "sprint": "figure.run",
 ]
 
-/** «#171B22» as a colour; the fallback is the app's dark mode, until the app has written its own. */
-private func todayColor(_ hex: String?, _ fallback: UInt32) -> Color {
+/** «#171B22» as its three parts; the fallback is the app's dark mode, until the app has written its own. */
+private func todayRGB(_ hex: String?, _ fallback: UInt32) -> (Double, Double, Double) {
   var value = fallback
   if let hex = hex, hex.hasPrefix("#"), hex.count == 7, let parsed = UInt32(hex.dropFirst(), radix: 16) {
     value = parsed
   }
-  return Color(
-    red: Double((value >> 16) & 0xFF) / 255,
-    green: Double((value >> 8) & 0xFF) / 255,
-    blue: Double(value & 0xFF) / 255
-  )
+  return (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
 }
 
-private func todayTitle(_ date: Date) -> String {
+/** The colours of the app's theme, as it wrote them. */
+struct TodayPalette {
+  let text: Color
+  let muted: Color
+  let accent: Color
+  let background: Color
+  /** The background a little towards the text colour, for the top of its gradient. */
+  let lift: Color
+
+  init(_ colors: TodaySnapshot.Colors?) {
+    let t = todayRGB(colors?.text, 0xF2F4F7)
+    let m = todayRGB(colors?.muted, 0x9AA4B2)
+    let a = todayRGB(colors?.accent, 0x4ADE80)
+    let b = todayRGB(colors?.background, 0x171B22)
+    let k = 0.07
+    text = Color(red: t.0, green: t.1, blue: t.2)
+    muted = Color(red: m.0, green: m.1, blue: m.2)
+    accent = Color(red: a.0, green: a.1, blue: a.2)
+    background = Color(red: b.0, green: b.1, blue: b.2)
+    lift = Color(red: b.0 + (t.0 - b.0) * k, green: b.1 + (t.1 - b.1) * k, blue: b.2 + (t.2 - b.2) * k)
+  }
+}
+
+/** The card: the theme's, a touch lighter at the top. */
+struct TodayBackground: View {
+  let palette: TodayPalette
+
+  var body: some View {
+    LinearGradient(colors: [palette.lift, palette.background], startPoint: .top, endPoint: .bottom)
+  }
+}
+
+private func todayText(_ date: Date, _ format: String) -> String {
   let formatter = DateFormatter()
   formatter.locale = Locale(identifier: "es_ES")
-  formatter.dateFormat = "EEEE, d 'de' MMMM"
-  let text = formatter.string(from: date)
-  return text.prefix(1).uppercased() + String(text.dropFirst())
+  formatter.dateFormat = format
+  return formatter.string(from: date)
 }
 
 private func todayDate(_ date: Date) -> String {
@@ -128,21 +155,47 @@ private func todayDate(_ date: Date) -> String {
   return formatter.string(from: date)
 }
 
+private func todayCapital(_ text: String) -> String {
+  text.prefix(1).uppercased() + String(text.dropFirst())
+}
+
 struct TodayWidgetView: View {
   @Environment(\.widgetFamily) private var family
   let entry: TodayEntry
 
-  private var text: Color { todayColor(entry.snapshot?.colors.text, 0xF2F4F7) }
-  private var muted: Color { todayColor(entry.snapshot?.colors.muted, 0x9AA4B2) }
-  private var accent: Color { todayColor(entry.snapshot?.colors.accent, 0x4ADE80) }
-  private var background: Color { todayColor(entry.snapshot?.colors.background, 0x171B22) }
+  var body: some View {
+    let palette = TodayPalette(entry.snapshot?.colors)
+    if #available(iOS 17.0, *) {
+      // The widget's background is its container's, and the margins are the system's.
+      TodayWidgetContent(entry: entry, family: family, palette: palette)
+        .containerBackground(for: .widget) { TodayBackground(palette: palette) }
+    } else {
+      TodayWidgetContent(entry: entry, family: family, palette: palette)
+        .padding(16)
+        .background(TodayBackground(palette: palette))
+    }
+  }
+}
 
-  private var items: [TodaySnapshot.Item] {
+/**
+ * What the widget draws (1.7.2), by size. Small: the day and what there is, one thing large or a short
+ * list. Medium: the date on the left and the list on the right. Large: today and, below, the days
+ * that follow. Each size tries its layouts from the fullest to the barest and draws the first that
+ * fits (`ViewThatFits`). Apart from the widget so that scripts/render_widget.swift can draw it.
+ */
+struct TodayWidgetContent: View {
+  let entry: TodayEntry
+  let family: WidgetFamily
+  let palette: TodayPalette
+
+  private func plan(on date: Date) -> [TodaySnapshot.Item] {
     guard let days = entry.snapshot?.days else { return [] }
     // Calendar counts from Sunday = 1; the snapshot's days start on Monday.
-    let day = (Calendar(identifier: .gregorian).component(.weekday, from: entry.date) + 5) % 7
+    let day = (Calendar(identifier: .gregorian).component(.weekday, from: date) + 5) % 7
     return day < days.count ? days[day] : []
   }
+
+  private var items: [TodaySnapshot.Item] { plan(on: entry.date) }
 
   /** What is done is of one date: the entries of the days after forget it. */
   private var done: Set<String> {
@@ -150,85 +203,270 @@ struct TodayWidgetView: View {
     return Set(snapshot.done)
   }
 
+  private func day(_ offset: Int) -> Date {
+    Calendar.current.date(byAdding: .day, value: offset, to: entry.date) ?? entry.date
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(todayTitle(entry.date))
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(muted)
-        .lineLimit(1)
-      if items.isEmpty {
-        Text(entry.message)
-          .font(.system(size: 14, weight: .medium))
-          .foregroundStyle(text)
-      } else {
-        // As many rows as fit in the size of the widget: the first of these that does.
-        ViewThatFits(in: .vertical) {
-          rows(12)
-          rows(9)
-          rows(6)
-          rows(4)
-          rows(3)
-          rows(2)
-          rows(1)
-        }
+    Group {
+      switch family {
+      case .systemSmall:
+        small
+      case .systemLarge:
+        large
+      default:
+        medium
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .todayBackground(background)
   }
 
-  /** With more than fit, the last line says how many are left out. */
-  private func rows(_ limit: Int) -> some View {
-    let all = items
-    let shown = all.count > limit ? max(1, limit - 1) : all.count
-    let marked = done
-    return VStack(alignment: .leading, spacing: 7) {
-      ForEach(Array(all.prefix(shown)), id: \.key) { item in
-        row(item, done: marked.contains(item.key))
+  // MARK: Small
+
+  @ViewBuilder
+  private var small: some View {
+    if items.count == 1, let item = items.first {
+      ViewThatFits(in: .vertical) {
+        smallLayout { single(item) }
+        smallLayout { list(detailed: false, limit: nil) }
       }
-      if shown < all.count {
-        Text((entry.snapshot?.moreText ?? "+{n}").replacingOccurrences(of: "{n}", with: String(all.count - shown)))
-          .font(.system(size: 12))
-          .foregroundStyle(muted)
+    } else {
+      ViewThatFits(in: .vertical) {
+        smallLayout { list(detailed: false, limit: nil) }
+        smallLayout { list(detailed: false, limit: 3) }
+        smallLayout { list(detailed: false, limit: 2) }
       }
     }
   }
 
-  private func row(_ item: TodaySnapshot.Item, done: Bool) -> some View {
-    HStack(spacing: 6) {
-      Image(systemName: todaySymbols[item.icon] ?? "dumbbell.fill")
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(done ? muted : text)
-        .frame(width: 20)
+  private func smallLayout<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      label(todayText(entry.date, "EEEE d"))
+      Spacer(minLength: 10)
+      content()
+    }
+  }
+
+  /** One thing only: its icon, its name in up to two lines and its detail. */
+  private func single(_ item: TodaySnapshot.Item) -> some View {
+    let isDone = done.contains(item.key)
+    return VStack(alignment: .leading, spacing: 3) {
+      icon(item, done: isDone, size: 32)
+        .padding(.bottom, 5)
       Text(item.name)
-        .font(.system(size: 14, weight: .medium))
-        .foregroundStyle(done ? muted : text)
-        .lineLimit(1)
-        .layoutPriority(1)
-      if let detail = item.detail, !done, family != .systemSmall {
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(isDone ? palette.muted : palette.text)
+        .lineLimit(2)
+        .fixedSize(horizontal: false, vertical: true)
+      if isDone {
+        Text("Hecho")
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(palette.accent)
+      } else if let detail = item.detail {
         Text(detail)
           .font(.system(size: 12))
-          .foregroundStyle(muted)
+          .foregroundStyle(palette.muted)
           .lineLimit(1)
-      }
-      Spacer(minLength: 0)
-      if done {
-        Image(systemName: "checkmark.circle.fill")
-          .font(.system(size: 14))
-          .foregroundStyle(accent)
       }
     }
   }
-}
 
-private extension View {
-  /** From iOS 17 the widget's background is its container's, and the margins are the system's. */
+  // MARK: Medium
+
+  private var medium: some View {
+    HStack(alignment: .top, spacing: 14) {
+      VStack(alignment: .leading, spacing: 0) {
+        label(todayText(entry.date, "EEEE"))
+        Text(todayText(entry.date, "d"))
+          .font(.system(size: 44, weight: .bold, design: .rounded))
+          .foregroundStyle(palette.text)
+          .lineLimit(1)
+        Text(todayText(entry.date, "MMMM"))
+          .font(.system(size: 12))
+          .foregroundStyle(palette.muted)
+          .lineLimit(1)
+      }
+      .frame(width: 84, alignment: .leading)
+      Rectangle()
+        .fill(palette.muted.opacity(0.22))
+        .frame(width: 1)
+      ViewThatFits(in: .vertical) {
+        list(detailed: true, limit: nil)
+        list(detailed: false, limit: nil)
+        list(detailed: false, limit: 4)
+        list(detailed: false, limit: 3)
+        list(detailed: false, limit: 2)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+  }
+
+  // MARK: Large
+
+  private var large: some View {
+    ViewThatFits(in: .vertical) {
+      largeLayout(detailed: true, limit: nil, next: 6)
+      largeLayout(detailed: true, limit: nil, next: 5)
+      largeLayout(detailed: true, limit: nil, next: 4)
+      largeLayout(detailed: true, limit: nil, next: 3)
+      largeLayout(detailed: false, limit: nil, next: 3)
+      largeLayout(detailed: false, limit: nil, next: 0)
+      largeLayout(detailed: false, limit: 8, next: 0)
+    }
+  }
+
+  private func largeLayout(detailed: Bool, limit: Int?, next: Int) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      label(todayText(entry.date, "EEEE"))
+      Text(todayText(entry.date, "d 'de' MMMM"))
+        .font(.system(size: 24, weight: .bold, design: .rounded))
+        .foregroundStyle(palette.text)
+        .lineLimit(1)
+        .padding(.bottom, 14)
+      list(detailed: detailed, limit: limit)
+      if next > 0, entry.snapshot != nil {
+        Spacer(minLength: 14)
+        Rectangle()
+          .fill(palette.muted.opacity(0.22))
+          .frame(height: 1)
+          .padding(.bottom, 12)
+        label("Próximos días", colour: palette.muted)
+          .padding(.bottom, 8)
+        VStack(alignment: .leading, spacing: 7) {
+          ForEach(1...next, id: \.self) { offset in
+            comingDay(day(offset))
+          }
+        }
+      }
+    }
+  }
+
+  /** «Lun  Torso A · Caminar», or «Descanso». */
+  private func comingDay(_ date: Date) -> some View {
+    let names = plan(on: date).map { $0.name }
+    return HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(todayCapital(todayText(date, "EEE").replacingOccurrences(of: ".", with: "")))
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(palette.muted)
+        .frame(width: 30, alignment: .leading)
+      Text(names.isEmpty ? "Descanso" : names.joined(separator: " · "))
+        .font(.system(size: 13))
+        .foregroundStyle(names.isEmpty ? palette.muted : palette.text)
+        .lineLimit(1)
+      Spacer(minLength: 0)
+    }
+  }
+
+  // MARK: Pieces
+
+  /** «SÁBADO 5»: small capitals, in the accent colour unless another is given. */
+  private func label(_ text: String, colour: Color? = nil) -> some View {
+    Text(text.uppercased())
+      .font(.system(size: 11, weight: .bold))
+      .tracking(0.6)
+      .foregroundStyle(colour ?? palette.accent)
+      .lineLimit(1)
+      .widgetAccentable()
+  }
+
+  /** The icon on a disc of the accent colour; done, the disc is full and the icon a tick. */
+  private func icon(_ item: TodaySnapshot.Item, done: Bool, size: CGFloat) -> some View {
+    ZStack {
+      Circle().fill(done ? palette.accent : palette.accent.opacity(0.16))
+      Image(systemName: done ? "checkmark" : (todaySymbols[item.icon] ?? "dumbbell.fill"))
+        .font(.system(size: size * 0.47, weight: .bold))
+        .foregroundStyle(done ? palette.background : palette.accent)
+    }
+    .frame(width: size, height: size)
+    .widgetAccentable()
+  }
+
+  /**
+   * Today's things, or what it says when there are none. With a limit and more than fit, the last
+   * line says how many are left out.
+   */
   @ViewBuilder
-  func todayBackground(_ color: Color) -> some View {
-    if #available(iOS 17.0, *) {
-      containerBackground(color, for: .widget)
+  private func list(detailed: Bool, limit: Int?) -> some View {
+    if items.isEmpty {
+      rest
     } else {
-      padding(16).background(color)
+      VStack(alignment: .leading, spacing: detailed ? 10 : 7) {
+        ForEach(Array(items.prefix(shown(limit))), id: \.key) { item in
+          row(item, done: done.contains(item.key), detailed: detailed)
+        }
+        if shown(limit) < items.count {
+          Text((entry.snapshot?.moreText ?? "+{n}").replacingOccurrences(of: "{n}", with: String(items.count - shown(limit))))
+            .font(.system(size: 12))
+            .foregroundStyle(palette.muted)
+        }
+      }
+    }
+  }
+
+  private func shown(_ limit: Int?) -> Int {
+    guard let limit = limit, items.count > limit else { return items.count }
+    return max(1, limit - 1)
+  }
+
+  /** Detailed: the name over its detail. Otherwise one line, and the detail only where there is room. */
+  private func row(_ item: TodaySnapshot.Item, done: Bool, detailed: Bool) -> some View {
+    HStack(spacing: detailed ? 10 : 8) {
+      icon(item, done: done, size: detailed ? 30 : 22)
+      if detailed {
+        VStack(alignment: .leading, spacing: 1) {
+          Text(item.name)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(done ? palette.muted : palette.text)
+            .lineLimit(1)
+          if done {
+            Text("Hecho")
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundStyle(palette.accent)
+          } else if let detail = item.detail {
+            Text(detail)
+              .font(.system(size: 12))
+              .foregroundStyle(palette.muted)
+              .lineLimit(1)
+          }
+        }
+      } else {
+        Text(item.name)
+          .font(.system(size: 14, weight: .medium))
+          .foregroundStyle(done ? palette.muted : palette.text)
+          .lineLimit(1)
+          .layoutPriority(1)
+        if let detail = item.detail, !done, family != .systemSmall {
+          Text(detail)
+            .font(.system(size: 12))
+            .foregroundStyle(palette.muted)
+            .lineLimit(1)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+  }
+
+  /** The first of the six days after with something planned, if any. */
+  private var nextPlanned: Int? {
+    (1...6).first { !plan(on: day($0)).isEmpty }
+  }
+
+  /** A day with nothing, or no data yet: what it says and, if it is known, what comes next. */
+  private var rest: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(entry.message)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(palette.text)
+        .fixedSize(horizontal: false, vertical: true)
+      if let next = nextPlanned {
+        Text(
+          (next == 1 ? "Mañana" : todayCapital(todayText(day(next), "EEEE"))) + ": "
+            + plan(on: day(next)).map { $0.name }.joined(separator: " · ")
+        )
+        .font(.system(size: 12))
+        .foregroundStyle(palette.muted)
+        .lineLimit(2)
+      }
     }
   }
 }

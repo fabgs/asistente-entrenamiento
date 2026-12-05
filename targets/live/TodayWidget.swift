@@ -232,6 +232,7 @@ struct TodayWidgetContent: View {
       }
     } else {
       ViewThatFits(in: .vertical) {
+        smallLayout { list(detailed: true, limit: nil) }
         smallLayout { list(detailed: false, limit: nil) }
         smallLayout { list(detailed: false, limit: 3) }
         smallLayout { list(detailed: false, limit: 2) }
@@ -274,7 +275,7 @@ struct TodayWidgetContent: View {
   // MARK: Medium
 
   private var medium: some View {
-    HStack(alignment: .top, spacing: 14) {
+    HStack(alignment: .center, spacing: 14) {
       VStack(alignment: .leading, spacing: 0) {
         label(todayText(entry.date, "EEEE"))
         Text(todayText(entry.date, "d"))
@@ -309,6 +310,8 @@ struct TodayWidgetContent: View {
       largeLayout(detailed: true, limit: nil, next: 5)
       largeLayout(detailed: true, limit: nil, next: 4)
       largeLayout(detailed: true, limit: nil, next: 3)
+      largeLayout(detailed: false, limit: nil, next: 5)
+      largeLayout(detailed: false, limit: nil, next: 4)
       largeLayout(detailed: false, limit: nil, next: 3)
       largeLayout(detailed: false, limit: nil, next: 0)
       largeLayout(detailed: false, limit: 8, next: 0)
@@ -408,7 +411,7 @@ struct TodayWidgetContent: View {
     return max(1, limit - 1)
   }
 
-  /** Detailed: the name over its detail. Otherwise one line, and the detail only where there is room. */
+  /** Detailed: the name over its detail. Otherwise one line, with the detail only if it fits whole. */
   private func row(_ item: TodaySnapshot.Item, done: Bool, detailed: Bool) -> some View {
     HStack(spacing: detailed ? 10 : 8) {
       icon(item, done: done, size: detailed ? 30 : 22)
@@ -429,21 +432,31 @@ struct TodayWidgetContent: View {
               .lineLimit(1)
           }
         }
-      } else {
-        Text(item.name)
-          .font(.system(size: 14, weight: .medium))
-          .foregroundStyle(done ? palette.muted : palette.text)
-          .lineLimit(1)
-          .layoutPriority(1)
-        if let detail = item.detail, !done, family != .systemSmall {
-          Text(detail)
-            .font(.system(size: 12))
-            .foregroundStyle(palette.muted)
-            .lineLimit(1)
+      } else if let detail = item.detail, !done, family != .systemSmall {
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            name(item, done: done)
+              .fixedSize()
+            Text(detail)
+              .font(.system(size: 12))
+              .foregroundStyle(palette.muted)
+              .lineLimit(1)
+              .fixedSize()
+          }
+          name(item, done: done)
         }
+      } else {
+        name(item, done: done)
       }
       Spacer(minLength: 0)
     }
+  }
+
+  private func name(_ item: TodaySnapshot.Item, done: Bool) -> some View {
+    Text(item.name)
+      .font(.system(size: 14, weight: .medium))
+      .foregroundStyle(done ? palette.muted : palette.text)
+      .lineLimit(1)
   }
 
   /** The first of the six days after with something planned, if any. */

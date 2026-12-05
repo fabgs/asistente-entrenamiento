@@ -4,9 +4,9 @@ Documentación técnica de la app: capas, pantallas y navegación, base de datos
 
 | | |
 |---|---|
-| Versión de la app | **1.6.3** (`versionCode` 34, `buildNumber` 34 en iOS, [app.json](app.json)) |
+| Versión de la app | **1.6.4** (`versionCode` 35, `buildNumber` 35 en iOS, [app.json](app.json)) |
 | Esquema de la BD | **19** (`PRAGMA user_version`, 19 migraciones) |
-| Revisado | 2026-12-03, versión 1.6.3 (la ruta, el resumen de un cardio y el de un entreno, sin título en el `Stack` raíz, y la ruta con su cabecera puesta también mientras carga; de la 1.6.2, las lecturas de GitHub con una URL distinta cada vez, la copia propia reconocida por sus datos con `isOwnCopy` y `app_meta('backup-pending')`, y `useLayoutSize` en el mapa, las gráficas y el visor de fotos). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
+| Revisado | 2026-12-05, versión 1.6.4 (dos pantallas nuevas, `/comido` y `/comido/:fecha`, «Lo comido»; Historial como calendario con `MonthCalendar`; el icono de lo que entrena un entreno, `workoutKind` y `sessionKinds`; las teselas de `RouteMap` montadas un píxel y el pellizco de `PhotoPager` cuando se levanta un dedo). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
 
 **Índice**: [1. Capas](#1-resumen-y-capas) · [2. Pantallas](#2-pantallas) · [3. Mapa de navegación](#3-mapa-de-navegación) · [4. Base de datos](#4-base-de-datos) · [5. Flujos](#5-flujos-principales) · [6. Segundo plano y nativo](#6-segundo-plano-y-nativo) · [7. Mantener este documento](#7-cómo-mantener-este-documento)
 
@@ -137,11 +137,11 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [sessions.ts](src/db/repositories/sessions.ts) | `workout_session`, `set_log` (y `weight_change` al terminar) | `startSession` (con calentamiento si la rutina lo tiene), `endWarmup`, `endRest`, `openSlot` (marcan dónde empieza cada serie), `updateSessionState` (también `nextExtra`, 1.5.4), `isWarmingUp`, `lastWarmupOf`, `startLooseSession`, `addLooseExercise` (desde la 1.6.0 también «solo hoy» en un entreno de rutina), `sessionSlots` (con los ejercicios de hoy y los pesos de hoy, 1.6.0), `setWeightToday` (1.6.0), `logSet`, `logWarmupSet`, `deleteSet`/`restoreSet`, `finishSession`, `refreshRecommendations`, `discardSession`, `deleteFinishedSession`, `openNextSet`, `finishedSessionsOn`, `slotHistory` (las últimas `RULE_HISTORY` sesiones de un slot, lo que mira el motor) |
 | [weightChanges.ts](src/db/repositories/weightChanges.ts) | `weight_change`, `routine_slot.weight_kg` | `listOpenChanges`, `createRecommendation`, `applyChange`, `dismissChange`, `undoChange`, `setSlotWeightManually`, `expireOpenChanges` |
 | [exercises.ts](src/db/repositories/exercises.ts) | `exercise` | `listExercises`, `createExercise` (recupera uno archivado con el mismo nombre), `updateExercise`, `archiveExercise`, `listArchivedExercises`, `isExerciseArchived`, `restoreExercise` |
-| [muscles.ts](src/db/repositories/muscles.ts) | `exercise_muscle` (+ lecturas de `set_log` y `routine_slot`) | `allExerciseMuscles`, `setExerciseMuscles`, `workSetsBetween`, `workSetsOfSession`, `workSetsByDate` (Constancia, 1.6.0), `loadMuscleWeek` (también el último día de cada músculo, `lastWorkedDates`, y las semanas de Constancia), `plannedWeekSets`, `loadPlanWarnings` (Avisos del plan, 1.6.0: rutinas, días y cardio → `planWarnings`) |
+| [muscles.ts](src/db/repositories/muscles.ts) | `exercise_muscle` (+ lecturas de `set_log` y `routine_slot`) | `allExerciseMuscles`, `setExerciseMuscles`, `workSetsBetween`, `workSetsOfSession`, `workSetsByDate` (Constancia, 1.6.0), `loadMuscleWeek` (también el último día de cada músculo, `lastWorkedDates`, y las semanas de Constancia), `plannedWeekSets`, `loadPlanWarnings` (Avisos del plan, 1.6.0: rutinas, días y cardio → `planWarnings`), `sessionKinds` (1.6.4: lo que entrenó cada entreno terminado, por sus series de trabajo → `workoutKinds`) |
 | [progress.ts](src/db/repositories/progress.ts) | lecturas | `workoutHistory`, `exerciseSessions`, `exercisesWithHistory`, `exerciseWeightChanges`, `exerciseRest` (descanso entre series de las últimas sesiones cronometradas), `exerciseUnit` (reps, segundos o pasos, según sus fichas), `cardioEntries` (de unos sprints, cuántos, el mejor tiempo y la recta; desde la 1.5.2 ya no la velocidad máxima del GPS) |
 | [cardio.ts](src/db/repositories/cardio.ts) | `cardio_activity`, `cardio_log` | `listCardio` (cada día y, al final, las «sin día»: `weekday` null, columna `no_day`), `cardioLogOn`, `setCardioDone`, `addCardio` (a un día o sin día), `updateCardio`, `archiveCardio`, `unarchiveCardio` |
 | [cardioSessions.ts](src/db/repositories/cardioSessions.ts) | `cardio_session`, `cardio_point`, `cardio_log` (y `cardio_activity.plan` desde los sprints) | `startCardioSession` (con la ruta a seguir), `storeTrackPoints` (guarda los puntos con su origen, `source` y `speed_accuracy`, y mueve el detector de la ruta seguida: devuelve qué avisar y si la sesión es de sprints), `addTrackPoints`, `setFollowRoute`, `pause/resumeCardioSession`, `finishCardioSession`, `setSprintLaps` (bloqueo optimista), `listSprintFixes` (los puntos fusionados y los del chip, con `gnss`), `lastTrackPoint` (el último punto, con su posición), `sprintLapFixes` (los `lap_fixes` de una sesión, una lista por sprint), `finishSprintSession`, `setCardioTitle`, `setSprintStraight(db, id, {straightM, straightEnds})` (la recta: en la sesión, en la línea de su día si está terminada y, si es la última sesión de su actividad, en la actividad; devuelve si la cambió, 1.5.2), `setSprintNumbers` (sprints, descanso y cuenta de una sesión en curso, y de su actividad; nunca menos de los hechos más uno), `cardioSessionsOn` (las sesiones terminadas un día, una fila de «Hecho» cada una), `discardCardioSession` (si la actividad tiene otra sesión ese día, el registro pasa a ella) |
-| [diet.ts](src/db/repositories/diet.ts) | `food`, `diet_item`, `diet_plan`, `diet_day_meal`, `diet_log` | `listFoods`, `createFood`, `updateFood`, `archiveFood`, `listDietItems`, `addDietItem`, `updateDietItemGrams`, `removeDietItem`/`restoreDietItem`, `copyDietDay`/`restoreDietDays`; planes de día (1.5.1): `listDietPlans`, `createDietPlan`, `renameDietPlan`, `deleteDietPlan`, `dietPlanNameTaken`; el día: `dietDayOverrides`/`setDietDayOverrides`, `dietLogOn`, `setEaten`, `eatenByDate`, `loadDietDay`; lo de hoy fuera del plan (1.5.4): `setEatenGrams` (otra cantidad de un alimento del plan), `addEatenFood`, `updateEatenGrams`, `removeEatenFood`/`restoreEatenFood` |
+| [diet.ts](src/db/repositories/diet.ts) | `food`, `diet_item`, `diet_plan`, `diet_day_meal`, `diet_log` | `listFoods`, `createFood`, `updateFood`, `archiveFood`, `listDietItems`, `addDietItem`, `updateDietItemGrams`, `removeDietItem`/`restoreDietItem`, `copyDietDay`/`restoreDietDays`; planes de día (1.5.1): `listDietPlans`, `createDietPlan`, `renameDietPlan`, `deleteDietPlan`, `dietPlanNameTaken`; el día: `dietDayOverrides`/`setDietDayOverrides`, `dietLogOn`, `setEaten`, `eatenByDate`, `loadDietDay`; lo de hoy fuera del plan (1.5.4): `setEatenGrams` (otra cantidad de un alimento del plan), `addEatenFood`, `updateEatenGrams`, `removeEatenFood`/`restoreEatenFood`; «Lo comido» (1.6.4): `eatenDays` (cada día con algo marcado, con sus kcal y sus comidas) y, para corregir un día pasado, sea la fila del plan o no, `setLoggedGrams` y `removeLogged`/`restoreLogged` (al restaurar, `item_id` vuelve solo si su alimento sigue en el plan) |
 | [settings.ts](src/db/repositories/settings.ts) | `settings`, `profile`, `weight_log` | `getSettings`, `updateSettings`, `getProfile`, `updateProfile`, `listWeights`, `listWeightsPage`, `logWeight`, `deleteWeight`, `loadNutritionTargets` |
 | [routes.ts](src/db/repositories/routes.ts) | `route`, `cardio_session.route_*`, `follow_route_id` | `importGpxRoute` (1.4.9), `followedRoute`, `saveWalkAsRoute` (copia la línea y enlaza las caminatas que la repiten), `linkToRepeatedRoute` (al terminar), `walkRoute` (la fila o la pregunta del detalle de una caminata), `linkWalk`, `unlinkWalk`, `setRouteDeclined`, `routeList`, `routeTimes`, `renameRoute`, `deleteRoute`, `routeCount`, `routeRecordOf` (¿mejoró el mejor tiempo de su ruta?, 1.4.10) |
 | [photos.ts](src/db/repositories/photos.ts) | `photo` | `addPhoto`, `listPhotos` (por orden en que se hicieron), `listRoutePhotos` (las de todas las caminatas de una ruta), `getPhoto`, `deletePhoto`, `photoFilesOf`, `allPhotoFiles` |
@@ -161,8 +161,8 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [progression.ts](src/domain/progression.ts) | `recommend()`: subir, bajar o mantener el peso de un slot (PLAN §6.2), y la descarga tras tres sesiones que no avanzan (`deloadWeight`, 1.5.0); ejemplos de las reglas para Ajustes (`raiseExamples`, `lowerExamples`, `deloadExample`) |
 | [workoutMachine.ts](src/domain/workoutMachine.ts) | `setsDone`, `nextPendingSlot`, `nextStep`, `slotToOpen`, `looseSlotIds`; «Hacer otra cosa» (1.6.0): `extraSlotIds`, `parseWeightToday`, `withWeightToday` |
 | [warmup.ts](src/domain/warmup.ts) | Propuesta de aproximaciones (50 % × 10, 70 % × 5, 85 % × 3 o las de la última vez) |
-| [nutrition.ts](src/domain/nutrition.ts) | Edad, TMB, gasto, objetivos, macros, desviación (PLAN §4–5) |
-| [diet.ts](src/domain/diet.ts) | La dieta de un día (1.5.1): de qué plan sale cada comida (`DietSource`, `mealSources`, `overridesOf`), cambiar el plan sin tocar lo marcado (`switchDayPlan`, `dayPlan`), el día frente a su plan (`dayProgress`) y sus textos (`dietLine`, `mealsLine`, `keptMealsLine`, `eatenLine`) |
+| [nutrition.ts](src/domain/nutrition.ts) | Edad, TMB, gasto, objetivos, macros, desviación (PLAN §4–5); `targetMacros`, los objetivos como macros para compararlos con lo comido (1.6.4) |
+| [diet.ts](src/domain/diet.ts) | La dieta de un día (1.5.1): de qué plan sale cada comida (`DietSource`, `mealSources`, `overridesOf`), cambiar el plan sin tocar lo marcado (`switchDayPlan`, `dayPlan`), el día frente a su plan (`dayProgress`), un día pasado por comidas con su total (`eatenDay`, 1.6.4) y sus textos (`dietLine`, `mealsLine`, `keptMealsLine`, `eatenLine`, `mealsCount`) |
 | [bodyProfile.ts](src/domain/bodyProfile.ts) | Objetivo Perder/Mantener/Ganar ↔ `deficit_kcal`, niveles de actividad, qué falta del perfil |
 | [schedule.ts](src/domain/schedule.ts) | Días ISO, fechas locales, `buildDailyMessage`, `isoToExpoWeekday`, frase de ánimo |
 | [muscles.ts](src/domain/muscles.ts) | 18 músculos, series por músculo (1 / 0,5), niveles, `CATALOG_MUSCLES` y `CATALOG_MUSCLE_FIXES` (1.6.1, exercemus), búsqueda por músculo, patrón de movimiento; «Últimos días»: `lastWorkedPerMuscle`, `recencyLevel`, `calendarDaysBetween`, `formatDaysAgo`; Constancia (1.6.0): `recentWeeks`, `setsPerWeek`, `constancy`, `formatConstancy` |
@@ -176,7 +176,9 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [gpx.ts](src/domain/gpx.ts) | GPX sin dependencias: leer (`parseGpx`, `checkGpxRoute`) y escribir (`toGpx`, `walkElevation`, `gpxFileName`) |
 | [routes.ts](src/domain/routes.ts) | Mis rutas: ¿repite una caminata una ruta? (`routeMatch`: salida y llegada, distancia, celdas de 25 m, sentido; `bestRouteMatch`), por qué una vez no compite por el mejor (`exclusionOf`), comparación con las anteriores y sus textos (`visitLines`, `routeRecords`, `routeQuestion`) y el récord de una ruta (`routeRecordText`, 1.4.10) |
 | [zoom.ts](src/domain/zoom.ts) | Geometría del zoom de las fotos (worklets): encaje, límites, pellizco sobre los dedos, página tras deslizar; el encuadre de la foto de la imagen para compartir (1.6.0: `PhotoFrame`, `coverRect`, `dragFrame`, `zoomFrame`) |
-| [progress.ts](src/domain/progress.ts) | Volumen, récords, 1RM estimado (Epley, hasta 12 reps), escalas de ejes, agrupar por meses |
+| [progress.ts](src/domain/progress.ts) | Volumen, récords, 1RM estimado (Epley, hasta 12 reps), escalas de ejes, agrupar por meses, y la fecha de un día como título (`formatDayTitle`: «Jue 3 dic», 1.6.4) |
+| [calendar.ts](src/domain/calendar.ts) | El mes de Historial como calendario (1.6.4): `monthGrid` (semanas de lunes a domingo), `shiftMonth`, `monthRange` (del mes de lo primero registrado al de hoy) y `dayToOpen` (hoy, o el último día con algo de otro mes) |
+| [workoutKind.ts](src/domain/workoutKind.ts) | Lo que entrena un entreno o un día de rutinas, para su icono (1.6.4): `workoutKind` (Empuje, Tirón, Torso, Pierna, Cuerpo completo o Core, de sus series por patrón de movimiento, con el 75 % como «casi todo») y `workoutKinds` (por grupos) |
 | [cardioPlan.ts](src/domain/cardioPlan.ts) | Planes LISS/MISS/HIIT → fases y alarmas; `sharesLockCountdown` |
 | [cardioPool.ts](src/domain/cardioPool.ts) | «Hacer otro cardio»: agrupar el cardio igual (`cardioKey`), qué se ofrece y en qué orden (`cardioPool`: lo hecho hoy, lo «sin día», lo de otros días), su última línea (`poolLine`) y las caminatas que se pueden empezar (`walksToStart`) |
 | [gps.ts](src/domain/gps.ts) | Filtrado, distancia, tramos, muestras, parciales, polilínea |
@@ -224,23 +226,24 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 
 | Fichero | Qué es |
 |---|---|
-| [ui.tsx](src/components/ui.tsx) | Sistema de diseño: `AppText`, `Value`, `Screen`, `BottomBar`, `Card`, `ListGroup`/`ListRow`, `Section`, `Button`, `Segmented`, `DayPicker`, `Stepper`, `NumberRow`, `TextField`, `DateField`, `TimeField`, `DurationField`, `Tag`, `CheckMark`, `EditableTitle`, `ExerciseIcon`, `Figure`, `ROW_ICON_INSET`, `EmptyState`… |
+| [ui.tsx](src/components/ui.tsx) | Sistema de diseño: `AppText`, `Value`, `Screen`, `BottomBar`, `Card`, `ListGroup`/`ListRow`, `Section`, `Button`, `Segmented`, `DayPicker`, `Stepper`, `NumberRow`, `TextField`, `DateField`, `TimeField`, `DurationField`, `Tag`, `CheckMark`, `EditableTitle`, `ExerciseIcon`, `WORKOUT_KIND_ICON` y `workoutIcon` (1.6.4: el icono de lo que entrena un entreno; sin clase, la mancuerna), `Figure`, `ROW_ICON_INSET`, `EmptyState`… |
 | [Dialog.tsx](src/components/Dialog.tsx) · [Sheet.tsx](src/components/Sheet.tsx) · [layers.ts](src/components/layers.ts) | Diálogo, menú ⋮, diálogo de texto, Snackbar; hoja inferior; colocación de capas |
 | [RoutineCard.tsx](src/components/RoutineCard.tsx) · [Recommendation.tsx](src/components/Recommendation.tsx) | Tarjeta de rutina (modos Hoy y Rutinas); cajas y líneas de sugerencia de peso |
 | [SlotRow.tsx](src/components/SlotRow.tsx) | Un ejercicio de una rutina como fila: icono, nombre, la carga como cifra a la derecha («35 kg», «15 kg / lastre») y la prescripción debajo. Rutinas, Hoy, editor de rutina y «Ejercicio suelto» |
 | [Ring.tsx](src/components/Ring.tsx) | Anillo del descanso (Reanimated) |
 | [LineChart.tsx](src/components/LineChart.tsx) · [TrackChart.tsx](src/components/TrackChart.tsx) · [MetricBoard.tsx](src/components/MetricBoard.tsx) | Gráfica de progreso/peso; gráfica de la ruta; panel de cifras de la caminata |
 | [Routes.tsx](src/components/Routes.tsx) | Mis rutas: la fila de una ruta (`RouteRow`, con «Importada de un GPX»), en el detalle de una caminata la fila de su ruta o la tarjeta «¿Es una variante de…?» (`WalkRouteBlock`), la hoja «Seguir una ruta» (`FollowRouteSheet`) y la píldora bajo las cifras (`RouteFollowPill`) |
-| [RouteMap.tsx](src/components/RouteMap.tsx) · [InteractiveMap.tsx](src/components/InteractiveMap.tsx) | Mapa estático SVG sobre teselas OSM, con una cámara donde se hizo cada foto (y miniatura, y la de las filas centrada en la columna de los iconos, `RouteRowThumbnail`), con velo solo en el modo oscuro y `palette` para dibujarse siempre en oscuro en la imagen para compartir; MapLibre en un WebView, que también pinta el mapa de calor (`heat`: caminos con su color, ancho y borde, teselas casi sin color y el toque ajustado al camino más cercano). Desde la 1.5.2, `RouteMap` dibuja `traces` (líneas finas sobre la ruta: el camino de cada sprint), admite `maxScale` con `exactFit` y un `label` de accesibilidad; `InteractiveMap` tiene el modo `pick` para marcar un sitio: una cruz fija en el centro, el mapa se mueve debajo sin girar, `onCenter` dice dónde está la cruz, una línea la une al extremo ya fijado (`anchor`) y `centerOn` lleva la cámara a un punto |
+| [RouteMap.tsx](src/components/RouteMap.tsx) · [InteractiveMap.tsx](src/components/InteractiveMap.tsx) | Mapa estático SVG sobre teselas OSM, con una cámara donde se hizo cada foto (y miniatura, y la de las filas centrada en la columna de los iconos, `RouteRowThumbnail`), con velo solo en el modo oscuro y `palette` para dibujarse siempre en oscuro en la imagen para compartir; MapLibre en un WebView, que también pinta el mapa de calor (`heat`: caminos con su color, ancho y borde, teselas casi sin color y el toque ajustado al camino más cercano). Desde la 1.5.2, `RouteMap` dibuja `traces` (líneas finas sobre la ruta: el camino de cada sprint), admite `maxScale` con `exactFit` y un `label` de accesibilidad; `InteractiveMap` tiene el modo `pick` para marcar un sitio: una cruz fija en el centro, el mapa se mueve debajo sin girar, `onCenter` dice dónde está la cruz, una línea la une al extremo ya fijado (`anchor`) y `centerOn` lleva la cámara a un punto. Desde la 1.6.4 cada tesela de `RouteMap` se dibuja un píxel de pantalla más grande, por debajo de la siguiente (`TILE_BLEED`): Yoga redondea la posición y el tamaño de cada vista por separado y, dentro de una vista con el origen en medio píxel (la vista previa centrada de la imagen para compartir), dejaba rayas de un píxel entre teselas |
 | [ShareCard.tsx](src/components/ShareCard.tsx) | Imagen de caminata y de entreno: historia 1080 × 1920 o cuadrado 1080 × 1080 (`FRAMES`), estilos Mapa · Foto (la foto encuadrada con un valor compartido de Reanimated, 1.6.0) · Oscuro · Sin fondo con la ruta en el mismo sitio en los tres primeros (en Mapa, zoom entre niveles con `fitViewExact`); las cifras con su unidad más pequeña (la duración en partes, «1 h 56 min», `durationParts`, 1.5.4) y un hueco fijo entre columnas; la marca y «© OpenStreetMap» en la última línea |
 | [Photos.tsx](src/components/Photos.tsx) | Fotos de una sesión: tira de miniaturas con «Añadir» (o la fila «Añadir foto»), menú «Hacer una foto» · «Elegir de la galería» |
-| [PhotoPager.tsx](src/components/PhotoPager.tsx) | Visor de fotos con páginas y zoom (pellizco, doble toque, arrastre) en un solo juego de gestos de `react-native-gesture-handler` 3 y Reanimated |
+| [PhotoPager.tsx](src/components/PhotoPager.tsx) | Visor de fotos con páginas y zoom (pellizco, doble toque, arrastre) en un solo juego de gestos de `react-native-gesture-handler` 3 y Reanimated. En iOS el pellizco sigue vivo con un dedo y su punto medio salta a ese dedo: desde la 1.6.4 no se mueve nada con menos de dos (`numberOfPointers`) y, si vuelve el segundo, se ancla de nuevo (`anchorPinch`) |
+| [MonthCalendar.tsx](src/components/MonthCalendar.tsx) | Un mes de Historial como calendario (1.6.4): cabecera con ‹ mes › y su resumen, una celda por día con el icono de su entreno y un punto si hubo cardio (`DayMark`), hoy con el número en el acento, los días por venir apagados y la leyenda de los iconos del mes |
 | [Sprint.tsx](src/components/Sprint.tsx) · [SprintLive.tsx](src/components/SprintLive.tsx) | Sprints (1.5.2): las cifras (`SprintStats`: el mejor tiempo y, con recta, su velocidad media), la tabla (`SprintTable`: con recta, «# · Tiempo · Media · GPS»; el mejor tiempo en verde y lo del GPS en gris), la tarjeta de la recta (`StraightCard`: su mapa si se marcó y la fila que abre `/recta/:id`), las notas (`SprintNotes`) y el detalle de una sesión terminada (`SprintDetails`, con las trazas de cada sprint); la pantalla en directo: «Listo» (la secuencia dibujada, la tarjeta de la recta, la fila del plan con su hoja «Plan» y «Salida en N s»), cuenta, sprint, descanso y «Hechos» |
 | [liveCardio.ts](src/services/liveCardio.ts) | iOS (1.5.7): la caminata en la Actividad en directo (`showLiveWalk`, con `liveWalk` de [liveActivity.ts](src/domain/liveActivity.ts): tiempo sin pausas, distancia y ritmo medio); la tarea del GPS la refresca cada 10 s (`refreshLiveWalk`); `startTracking` la pone, pausar la para, terminar o descartar la quitan, y al arrancar sin nada en curso se quita la que quedara (`clearStaleLiveActivity`) |
 | [TabStack.tsx](src/components/TabStack.tsx) | El layout de cada pestaña (1.5.6): un `Stack` de una pantalla con su título, para tener cabecera nativa (las pestañas JS ya no dibujan la suya); en iOS, además, la altura de la barra nativa para el Snackbar (`setNativeTabBarHeight`: el área segura de la pestaña) |
 | [CopySync.tsx](src/components/CopySync.tsx) | Dos móviles (1.5.6): `offerNewerCopy` y el diálogo «Hay una copia más nueva»; montado en la raíz, sube lo cambiado al salir de la app y busca una copia más nueva al volver |
 | [DatePicker.tsx](src/components/DatePicker.tsx) · [datePick.ts](src/components/datePick.ts) | `pickDate` (1.5.6): el diálogo de fecha u hora de Android, o en iOS una hoja con la rueda del sistema y «Listo» (`DatePickerHost`, en la raíz). Lo usan `TimeField`, `DateField` y la fecha de nacimiento |
-| [Diet.tsx](src/components/Diet.tsx) | Piezas de la pestaña Dieta (1.5.1): rejillas `PlanTotals` (frente a objetivos) y `EatenTotals` (lo comido frente al plan), `FoodRow` (editar) y `TickRow` (marcar; mantenerla pulsada, la cantidad de hoy, 1.5.4), `ExtraRow` (lo comido fuera del plan, 1.5.4), `MealTickHeader`, `GramsEditor`, `CopyDays` |
+| [Diet.tsx](src/components/Diet.tsx) | Piezas de la pestaña Dieta (1.5.1): rejillas `PlanTotals` (frente a objetivos) y `EatenTotals` (lo comido frente al plan), `FoodRow` (editar) y `TickRow` (marcar; mantenerla pulsada, la cantidad de hoy, 1.5.4), `ExtraRow` (lo comido fuera del plan, 1.5.4), `EatenRow` (algo comido un día pasado, 1.6.4), `MealTickHeader`, `GramsEditor`, `CopyDays`. `EatenTotals` sirve también frente a los objetivos (`against`) |
 | [BodyMap.tsx](src/components/BodyMap.tsx) · [MuscleWeek.tsx](src/components/MuscleWeek.tsx) · [MusclePicker.tsx](src/components/MusclePicker.tsx) | Silueta (única que importa la librería); «Músculos» del Perfil en dos modos (Esta semana · Últimos días) y la silueta del resumen; leyenda (`HeatLegend`, también la del mapa de calor, con su rampa); hoja de músculos |
 | [WeightSheet.tsx](src/components/WeightSheet.tsx) | Hoja de un pesaje |
 | [DataSettings.tsx](src/components/DataSettings.tsx) | Secciones de Ajustes: copia de seguridad y modo pruebas |
@@ -256,7 +259,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 
 ### 2.1 Rutas
 
-34 ficheros en `src/app/`: 2 layouts, 5 pestañas y 27 pantallas apiladas en el `Stack` raíz (todas registradas en [_layout.tsx](src/app/_layout.tsx) con su título por defecto; muchas lo cambian al cargar). Los parámetros van en la ruta (`:id`) o en la query (`?clave=valor`).
+36 ficheros en `src/app/`: 2 layouts, 5 pestañas y 29 pantallas apiladas en el `Stack` raíz (todas registradas en [_layout.tsx](src/app/_layout.tsx) con su título por defecto; muchas lo cambian al cargar). Los parámetros van en la ruta (`:id`) o en la query (`?clave=valor`).
 
 | Fichero | URL y parámetros | Título | Para qué |
 |---|---|---|---|
@@ -264,8 +267,8 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [(tabs)/_layout.tsx](src/app/(tabs)/_layout.tsx) | — | — | Barra de pestañas: Hoy · Rutinas · Historial · Dieta · Perfil (JS en Android, nativa en iOS, 1.5.6). Cada pestaña es una carpeta con su `_layout.tsx` (`TabStack`: un `Stack` con cabecera nativa) |
 | [(tabs)/(hoy)/index.tsx](src/app/(tabs)/(hoy)/index.tsx) | `/` | Fecha larga («Martes, 3 de noviembre») | **Hoy**: lo que toca, lo hecho y «hacer otra cosa» |
 | [(tabs)/rutinas/index.tsx](src/app/(tabs)/rutinas/index.tsx) | `/rutinas` | Rutinas | Semana, rutinas con pesos y sugerencias, accesos a editores |
-| [(tabs)/historial/index.tsx](src/app/(tabs)/historial/index.tsx) | `/historial` | Historial | Entrenos · Ejercicios · Cardio, por meses; en Cardio, la fila «Mis rutas» |
-| [(tabs)/dieta/index.tsx](src/app/(tabs)/dieta/index.tsx) | `/dieta` | Dieta | «Hoy»: lo de hoy para marcarlo y cambiar su plan. «Planes»: los siete días y los planes de día, con totales frente a objetivos |
+| [(tabs)/historial/index.tsx](src/app/(tabs)/historial/index.tsx) | `/historial` | Historial | Entrenos · Ejercicios · Cardio, por meses; en Cardio, la fila «Mis rutas». Con el botón de la cabecera, un mes como calendario y el día elegido debajo (1.6.4) |
+| [(tabs)/dieta/index.tsx](src/app/(tabs)/dieta/index.tsx) | `/dieta` | Dieta | «Hoy»: lo de hoy para marcarlo y cambiar su plan. «Planes»: los siete días y los planes de día, con totales frente a objetivos. En Hoy, «Esta semana» y «Días anteriores» llevan a lo comido (1.6.4) |
 | [(tabs)/perfil/index.tsx](src/app/(tabs)/perfil/index.tsx) | `/perfil` | Perfil | Músculos (esta semana o últimos días), Récords, peso, objetivos, mis datos |
 | [workout/[sessionId].tsx](src/app/workout/[sessionId].tsx) | `/workout/:sessionId` | Nombre de la rutina o «Ejercicio suelto» («Entrenando» mientras carga) | Modo entrenamiento: lista · serie · descanso |
 | [workout/resumen/[sessionId].tsx](src/app/workout/resumen/[sessionId].tsx) | `/workout/resumen/:sessionId` · `?nuevo=1` recién terminado | Vacío (título editable en la página) o «Corregir series» | Resumen, sugerencias, corregir o borrar |
@@ -289,8 +292,10 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [records.tsx](src/app/records.tsx) | `/records` · `?otros=1` | «Récords» u «Otros ejercicios» | Totales (con los kilos movidos, 1.6.0), por año, mejor serie de cada ejercicio, tiempos y caminatas |
 | [objetivos.tsx](src/app/objetivos.tsx) | `/objetivos` | Objetivos del día | Calorías y macros, objetivo, actividad y proteína, grasa y agua por kilo |
 | [pesos.tsx](src/app/pesos.tsx) | `/pesos` | Pesajes | Todos los pesajes, por meses, de 30 en 30 |
-| [alimentos.tsx](src/app/alimentos.tsx) | `/alimentos` · `?pickDay=1..7&pickMeal=desayuno` (o comida, merienda, cena) · `?pickPlan=:id&pickMeal=…` (un plan de día, 1.5.1) · `?pickDate=AAAA-MM-DD&pickMeal=…` (lo comido ese día fuera del plan, 1.5.4) | «Alimentos» o «Añadir a la comida»… | Catálogo de alimentos o selector para una comida |
+| [alimentos.tsx](src/app/alimentos.tsx) | `/alimentos` · `?pickDay=1..7&pickMeal=desayuno` (o comida, merienda, cena) · `?pickPlan=:id&pickMeal=…` (un plan de día, 1.5.1) · `?pickDate=AAAA-MM-DD&pickMeal=…` (lo comido ese día fuera del plan, 1.5.4; desde la 1.6.4, también un día pasado) | «Alimentos» o «Añadir a la comida»… | Catálogo de alimentos o selector para una comida |
 | [alimento/[id].tsx](src/app/alimento/[id].tsx) | `/alimento/:id` · `/alimento/nuevo?nombre=` | «Alimento» o «Nuevo alimento» | Editor de alimento |
+| [comido.tsx](src/app/comido.tsx) | `/comido` | Lo comido | Cada día con algo marcado en Dieta, por meses y el último arriba, con sus kcal y sus comidas (1.6.4) |
+| [comido/[fecha].tsx](src/app/comido/[fecha].tsx) | `/comido/:fecha` (`AAAA-MM-DD`) | La fecha («Jue 3 dic») | Un día como se comió: el total frente a los objetivos de ahora y cada comida; corregir gramos, quitar o añadir (1.6.4) |
 | [ajustes.tsx](src/app/ajustes.tsx) | `/ajustes` | Ajustes | Entrenamiento, sugerencias de peso, recordatorio, permisos, apariencia (tema y color), copia, modo pruebas (GitHub y modo pruebas, solo con las opciones de administrador) |
 | [cifrado.tsx](src/app/cifrado.tsx) | `/cifrado` | «Cifrar las copias» o «Cambiar la contraseña» | Contraseña de las copias |
 | [dev/componentes.tsx](src/app/dev/componentes.tsx) | `/dev/componentes` | Componentes | Catálogo de componentes; solo `__DEV__` (en release redirige a `/`) |
@@ -318,17 +323,18 @@ Notación: **→** navega (`push` salvo que se diga), **↩** vuelve (`back`), *
 
 #### Rutinas · `/rutinas`
 - **Llega desde**: pestaña; «Crear una rutina» de Hoy; «Sin rutinas todavía» del Perfil (`navigate`); fallback de `useSaveGuard` sin historial (⇄).
-- **Lleva a**: «+» de la cabecera → diálogo «Nueva rutina» → `/rutina/:id`; tarjeta Semana: un día (tira o fila) → `/cardio?dia=N`, «Editar cardio» → `/cardio`; `RoutineCard`: lápiz → `/rutina/:id`, un ejercicio desplegado → `/slot/:id`, «Aplicar» de una sugerencia (sin navegar); «Series por músculo» → `/musculos`; «Catálogo de ejercicios» → `/ejercicios`.
+- **Lleva a**: «+» de la cabecera → diálogo «Nueva rutina» → `/rutina/:id`; tarjeta Semana: un día (tira o fila) → `/cardio?dia=N` (en la tira, cada día con rutina lleva el icono de lo que entrena, 1.6.4: `workoutKind` de los ejercicios de sus rutinas por sus series), «Editar cardio» → `/cardio`; `RoutineCard`: lápiz → `/rutina/:id`, un ejercicio desplegado → `/slot/:id`, «Aplicar» de una sugerencia (sin navegar); «Series por músculo» → `/musculos`; «Catálogo de ejercicios» → `/ejercicios`.
 - **Capas**: diálogo de texto «Nueva rutina».
 
 #### Historial · `/historial`
 - **Llega desde**: pestaña.
-- **Lleva a**: segmentado Entrenos · Ejercicios · Cardio (se recuerda mientras la app está abierta; desde la 1.6.1 va dentro de la lista y se desplaza con ella). Entreno → `/workout/resumen/:id`; ejercicio → `/progreso/:id`; cardio con sesión → `/cardio-sesion/:id` (el cardio solo marcado no navega); en Cardio, desde la primera caminata con GPS, la fila «Mis rutas» → `/mis-rutas`; vacío: «Ir a Hoy» → `/` (`navigate`). La fila de unos sprints lleva como cifra el mejor tiempo y, debajo, «6 × 36 m» (sin recta, «6 sprints»), 1.5.2.
+- **Lleva a**: segmentado Entrenos · Ejercicios · Cardio (se recuerda mientras la app está abierta; desde la 1.6.1 va dentro de la lista y se desplaza con ella). Entreno → `/workout/resumen/:id` (su icono es el de lo que entrenó, 1.6.4: `sessionKinds` → `workoutIcon`); ejercicio → `/progreso/:id`; cardio con sesión → `/cardio-sesion/:id` (el cardio solo marcado no navega); en Cardio, desde la primera caminata con GPS, la fila «Mis rutas» → `/mis-rutas`; vacío: «Ir a Hoy» → `/` (`navigate`). La fila de unos sprints lleva como cifra el mejor tiempo y, debajo, «6 × 36 m» (sin recta, «6 sprints»), 1.5.2.
+- **Calendario** (1.6.4): el botón de la cabecera («Ver como calendario» / «Ver como lista», se recuerda mientras la app está abierta) cambia la lista por un mes (`MonthCalendar` como cabecera de la misma `SectionList`, sin segmentado). ‹ › cambian de mes, entre el de lo primero registrado y el de hoy (`monthRange`); tocar un día lo elige y sus filas van debajo: entrenos → `/workout/resumen/:id`, cardio con sesión → `/cardio-sesion/:id` y, si se marcó algo ese día, «Dieta» → `/comido/:fecha`. Sin nada, «Nada este día». Al llegar a un mes queda elegido el día de `dayToOpen`.
 
 #### Dieta · `/dieta`
 - **Llega desde**: pestaña; fila «Dieta» de Hoy (1.5.1).
 - **Vistas** (1.5.1, segmentado «Hoy · Planes»; abre en Hoy): en **Hoy**, la fila del plan del día abre la hoja «Plan de hoy», y cada alimento y cada cabecera de comida marcan o desmarcan (`setEaten`); mantener pulsado un alimento abre la hoja de su cantidad de hoy, y cada comida termina en «Añadir alimento» (1.5.4). **Planes** es el editor: `DayPicker` y los chips de los planes de día.
-- **Lleva a**: ⋮ «Objetivos del día» → `/objetivos`, «Catálogo de alimentos» → `/alimentos`; en Planes, «Completa tu perfil para ver objetivos» → `/perfil` y «Añadir alimento» de una comida → `/alimentos?pickDay=N&pickMeal=…` (o `?pickPlan=:id` con un plan de día a la vista); en Hoy (1.5.4), «Añadir alimento» de una comida y «Añadir en otra comida» (las que hoy no tienen nada; con varias, primero la hoja «¿En qué comida?») → `/alimentos?pickDate=<hoy>&pickMeal=…`.
+- **Lleva a**: ⋮ «Objetivos del día» → `/objetivos`, «Catálogo de alimentos» → `/alimentos`; en Planes, «Completa tu perfil para ver objetivos» → `/perfil` y «Añadir alimento» de una comida → `/alimentos?pickDay=N&pickMeal=…` (o `?pickPlan=:id` con un plan de día a la vista); en Hoy (1.5.4), «Añadir alimento» de una comida y «Añadir en otra comida» (las que hoy no tienen nada; con varias, primero la hoja «¿En qué comida?») → `/alimentos?pickDate=<hoy>&pickMeal=…`; cada día de «Esta semana» → `/comido/:fecha` y la fila «Días anteriores» → `/comido` (1.6.4).
 - **Capas**: hoja «Plan de hoy» (el día de la semana, los planes de día y «Como otro día»; elegir cambia el plan de hoy, Snackbar «Deshacer»). En Planes: ⋮ «Copiar el <día> a…» o «Copiar a un día…» (si el plan tiene alimentos) → hoja de días, y con un plan de día «Cambiar nombre» (diálogo de texto) y «Borrar plan» (diálogo); chip «+ Plan de día» → hoja «Nuevo plan de día»; tocar un alimento → hoja de gramos con «Guardar» y «Quitar» (Snackbar «Deshacer»). En Hoy (1.5.4): mantener pulsado un alimento → hoja de gramos «solo hoy» (`setEatenGrams`, que lo marca si no lo estaba); tocar algo comido fuera del plan → hoja de gramos con «Quitar» (Snackbar «Quitado de hoy» con «Deshacer»); la pista de un solo uso «Mantén pulsado un alimento…» (`hint:diet-amount`) hasta abrir esa hoja una vez. El ⋮ es un botón fijo de la cabecera que llama a la última versión del menú por una ref, porque sus acciones cambian con la vista y el plan elegidos.
 
 #### Perfil · `/perfil`
@@ -452,12 +458,21 @@ Notación: **→** navega (`push` salvo que se diga), **↩** vuelve (`back`), *
 - **Lleva a**: ninguna ruta; tocar un pesaje → `WeightSheet` (corregir o borrar con «Deshacer»).
 
 #### Alimentos · `/alimentos`
-- **Llega desde**: ⋮ de Dieta (catálogo); «Añadir alimento» de una comida en Planes (selector, `?pickDay&pickMeal` o `?pickPlan&pickMeal`) o en Hoy (`?pickDate&pickMeal`, 1.5.4).
-- **Lleva a**: catálogo: fila → `/alimento/:id`; «+» o «Crear alimento» → `/alimento/nuevo` (con `?nombre=`). Selector: fila → hoja de gramos → «Añadir» (`addDietItem` al plan, o `addEatenFood` a ese día con «Solo hoy: el plan no cambia.») y ↩ a Dieta.
+- **Llega desde**: ⋮ de Dieta (catálogo); «Añadir alimento» de una comida en Planes (selector, `?pickDay&pickMeal` o `?pickPlan&pickMeal`) o en Hoy (`?pickDate&pickMeal`, 1.5.4); «Añadir alimento» de un día de Lo comido (`?pickDate` con su fecha, 1.6.4).
+- **Lleva a**: catálogo: fila → `/alimento/:id`; «+» o «Crear alimento» → `/alimento/nuevo` (con `?nombre=`). Selector: fila → hoja de gramos → «Añadir» (`addDietItem` al plan, o `addEatenFood` a ese día con «Solo hoy: el plan no cambia.», o «Solo ese día» si la fecha no es hoy) y ↩ a Dieta o al día de Lo comido.
 
 #### Alimento · `/alimento/:id`
 - **Llega desde**: Alimentos.
 - **Lleva a**: «Guardar» ↩; ⋮ «Borrar alimento» ↩. Un alimento creado desde el selector no se añade solo a la comida: se vuelve al selector.
+
+#### Lo comido · `/comido`
+- **Llega desde**: Dieta → Hoy, fila «Días anteriores» (1.6.4).
+- **Lleva a**: un día → `/comido/:fecha`. Solo los días con algo marcado (`eatenDays`), por meses; vacío, «Sin días todavía».
+
+#### Día comido · `/comido/:fecha`
+- **Llega desde**: Lo comido; un día de «Esta semana» en Dieta → Hoy; la fila «Dieta» de un día del calendario de Historial.
+- **Lleva a**: «Añadir alimento» → hoja «¿En qué comida?» → `/alimentos?pickDate=<fecha>&pickMeal=…` (al añadir, ↩ aquí).
+- **Capas**: tocar un alimento → hoja de sus gramos de ese día (`setLoggedGrams`) con «Quitar» (`removeLogged`; Snackbar «Quitado de ese día» con «Deshacer» → `restoreLogged`); hoja «¿En qué comida?». El título es la fecha desde el primer fotograma (`formatDayTitle`); sin nada marcado, «Nada marcado este día» y «Añadir alimento».
 
 #### Ajustes · `/ajustes`
 - **Llega desde**: engranaje del Perfil; etiqueta «Pruebas» de Hoy.
@@ -522,6 +537,8 @@ flowchart LR
     PES["Pesajes"]
     ALS["Alimentos"]
     AL["Alimento"]
+    COM["Lo comido<br/>/comido"]
+    CD["Día comido<br/>/comido/:fecha"]
   end
   subgraph CONF["Ajustes"]
     AJ["Ajustes"]
@@ -550,6 +567,7 @@ flowchart LR
   HIS --> PRO
   HIS --> CS
   HIS --> MR
+  HIS --> CD
   MR --> RT
   RT --> CS
   CS --> RT
@@ -585,6 +603,10 @@ flowchart LR
   DIE --> OBJ
   DIE --> ALS
   DIE --> PER
+  DIE --> COM
+  DIE --> CD
+  COM --> CD
+  CD --> ALS
   OBJ --> PER
   ALS --> AL
   AJ --> CIF
@@ -732,6 +754,9 @@ flowchart TD
   PES["Pesajes<br/>/pesos"]
   ALS["Alimentos<br/>/alimentos"]
   AL["Alimento<br/>/alimento/:id o nuevo"]
+  COM["Lo comido<br/>/comido"]
+  CD["Día comido<br/>/comido/:fecha"]
+  HIS["Historial · calendario"]
   AJ["Ajustes<br/>/ajustes"]
   CIF["Cifrar las copias<br/>/cifrado"]
   DEV["Componentes<br/>/dev/componentes"]
@@ -752,6 +777,12 @@ flowchart TD
   DIE -->|"⋮ Catálogo de alimentos"| ALS
   DIE -->|"Añadir alimento ?pickDay, ?pickPlan o ?pickDate, &pickMeal"| ALS
   DIE -->|"Completa tu perfil"| PER
+  DIE -->|"Días anteriores"| COM
+  DIE -->|"un día de Esta semana"| CD
+  COM -->|"un día"| CD
+  HIS -->|"fila Dieta del día elegido"| CD
+  CD -->|"Añadir alimento ?pickDate, &pickMeal"| ALS
+  ALS -->|"selector: Añadir ↩"| CD
   OBJ -->|"Completa tu perfil"| PER
   ALS -->|"fila (catálogo)"| AL
   ALS -->|"+ / Crear alimento"| AL
@@ -1369,6 +1400,7 @@ Todas pasan por `queueWrite` (el plan de unos sprints, con `useSavedAtOnce`). Lo
 4. ⋮ «Copiar el <día> a…» o, de un plan de día, «Copiar a un día…» → hoja de días → `copyDietDay` (reemplaza esos días) con «Deshacer» (`restoreDietDays`).
 5. Planes de día (1.5.1): chip «+ Plan de día» → `createDietPlan` (vacío o copia del plan a la vista); ⋮ «Cambiar nombre» → `renameDietPlan`; «Borrar plan» → `deleteDietPlan` (sus alimentos y las comidas que lo seguían se van con él; lo marcado otros días se queda).
 6. Pestaña Hoy: `loadDietDay` → `dietLine` para la fila «Dieta» (no se carga con `settings.diet_in_today` apagado).
+7. **Lo comido** (1.6.4): `/comido` lista `eatenDays` (las filas de `diet_log` de todas las fechas, sumadas por día con los macros de ahora de cada alimento). `/comido/:fecha`: `dietLogOn` → `eatenDay` (por comidas, en su orden, y el total) frente a `targetMacros(loadNutritionTargets(hoy))`; no se compara con el plan, que no se guarda por fecha. Corregir: `setLoggedGrams`, `removeLogged` con «Deshacer» (`restoreLogged`) y «Añadir alimento» → `addEatenFood` con esa fecha. No toca el plan ni el día de hoy. Las mismas filas de `diet_log` viajan en la copia.
 5. Catálogo: búsqueda sin tildes, grupos por inicial; editor con macros por 100 g (no pueden sumar más de 100 g), kcal calculadas, nombre único; borrar archiva.
 
 ### 5.10 Perfil, músculos, récords y objetivos
@@ -1377,6 +1409,7 @@ Todas pasan por `queueWrite` (el plan de unos sprints, con `useSavedAtOnce`). Lo
 - **Últimos días** (1.4.7): el mismo `loadMuscleWeek` trae el último día de cada músculo como principal o secundario (`lastWorkedDates` → `lastWorkedPerMuscle`) y el del último entreno; la silueta usa `recencyLevels` (hoy 4 … hace 3 días 1, después nada). El modo se guarda en `settings.muscle_map_mode`.
 - **Músculos** (`/musculos`): barra por músculo frente al plan con la franja de 10 a 20; la hoja de un músculo lista los ejercicios que suman. **Constancia** (1.6.0): `loadMuscleWeek` trae también las semanas (`recentWeeks`: 8 enteras y esta, sin las anteriores al primer entreno) y las series de trabajo por ejercicio y día (`workSetsByDate`); la pantalla las suma por semana (`setsPerWeek`, las de verdad o las de un músculo) y saca la media de las enteras frente al plan de ahora (`constancy`).
 - **Récords** (`/records`, 1.4.7): `loadRecords` lee todas las series de trabajo de entrenos terminados (con la unidad de su slot) y agrupa en JS: totales, por año (`workoutsPerWeek`), la mejor serie de cada ejercicio de las rutinas activas en su orden y de los demás (`exerciseBest` con `computeRecords`), los kilos movidos (1.6.0, `liftedKg` con el `pair` del ejercicio; en total y por año), los tiempos (duración mediana de cada rutina, calentamiento y descanso entre series) y las caminatas por actividad (`cardioKey`, `walkRecords` con `kmSplits`). La fila del Perfil usa `workoutCounts`.
+- **Historial** (1.6.4): la pantalla carga, además de sus tres listas, `sessionKinds` (lo que entrenó cada entreno: una consulta de series de trabajo por sesión y ejercicio → `workoutKinds` con los músculos de `allExerciseMuscles`) y lo comido por fecha (`eatenByDate`). En calendario, `byDay` junta entrenos y cardio por fecha y da a `MonthCalendar` la marca de cada día (el icono del primer entreno y si hubo cardio) y la leyenda del mes; el día elegido es la única sección de la lista. Nada se guarda: la clase de un entreno sale de sus series cada vez.
 - **Peso**: `WeightSheet` → `logWeight` (uno por fecha) o `deleteWeight` (nunca el único) con «Deshacer»; la gráfica usa `LineChart`; `/pesos` pagina con `listWeightsPage`.
 - **Mis datos**: fecha de nacimiento (calendario nativo), altura y sexo → `updateProfile` al momento.
 - **Objetivos** (`/objetivos`): objetivo con signo en `deficit_kcal`, actividad (`activity_factor`) y proteína, grasa y agua por kilo → `updateProfile`; recalcula TMB, gasto, IMC, calorías y macros en la misma pantalla (`computeTargets`: hidratos ≥ 0 y `kcalOver`).

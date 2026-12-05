@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import type { LatLon } from '@/domain/gps';
 import { fitView, fitViewExact, osmTileUrl, outline, TILE_USER_AGENT, tilesFor, toScreen } from '@/domain/mapView';
@@ -14,6 +14,14 @@ const tileSource = (z: number, x: number, y: number) => ({ uri: osmTileUrl(z, x,
 /** Darkens the light tiles to sit in the dark mode (the 3D map uses raster-brightness-max 0.62); the light mode shows them as they are. */
 const VEIL = isDark ? 0.38 : 0;
 const PHOTO_MARK = 24;
+/**
+ * Each tile is drawn one pixel of the screen larger, under the next one (1.6.4). Tiles sit at
+ * fractions of a dp, and the layout rounds where a view starts from its own position but where it
+ * ends from its position on the screen: under a parent that does not start on a whole pixel (the
+ * preview of the share image, centred), some columns ended a pixel before the next one started and
+ * the background showed through as a line.
+ */
+const TILE_BLEED = 1 / PixelRatio.get();
 
 type FitInset = { top?: number; bottom?: number; left?: number; right?: number };
 
@@ -211,7 +219,7 @@ function MapContent({
           key={`${t.zoom}/${t.x}/${t.y}/${t.left}`}
           source={tileSource(t.zoom, t.x, t.y)}
           onLoadEnd={onTilesLoaded ? () => setSettled((n) => n + 1) : undefined}
-          style={{ position: 'absolute', left: t.left, top: t.top, width: t.size, height: t.size }}
+          style={{ position: 'absolute', left: t.left, top: t.top, width: t.size + TILE_BLEED, height: t.size + TILE_BLEED }}
         />
       ))}
       {/* Darkens the light map so it sits in the dark mode and the route stands out. */}

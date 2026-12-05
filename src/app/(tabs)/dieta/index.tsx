@@ -298,7 +298,10 @@ export default function DietScreen() {
     return null;
   };
 
-  const pastDays = ISO_WEEKDAYS.filter((d) => d < weekday).map((d) => ({ day: d, eaten: data.week.get(localDateString(dateOfWeekday(data.now, d, 0))) }));
+  const pastDays = ISO_WEEKDAYS.filter((d) => d < weekday).map((d) => {
+    const day = localDateString(dateOfWeekday(data.now, d, 0));
+    return { day: d, date: day, eaten: data.week.get(day) };
+  });
 
   return (
     <Screen>
@@ -360,19 +363,26 @@ export default function DietScreen() {
           {pastDays.length > 0 ? (
             <Section label="Esta semana">
               <ListGroup>
-                {pastDays.map(({ day, eaten }) => (
-                  <View key={day} style={styles.weekRow}>
-                    <AppText variant="bodySm" style={{ flex: 1 }}>
-                      {WEEKDAY_NAMES[day]}
-                    </AppText>
-                    <AppText variant="secondary" tabular numberOfLines={1}>
-                      {eaten ? eatenLine({ kcal: eaten.macros.kcal, meals: eaten.meals }) : 'Nada marcado'}
-                    </AppText>
-                  </View>
+                {/* Each opens its day as it was eaten, to see it or correct it (1.6.4). */}
+                {pastDays.map(({ day, date: past, eaten }) => (
+                  <ListRow
+                    key={day}
+                    title={WEEKDAY_NAMES[day]}
+                    right={
+                      <AppText variant="secondary" tabular numberOfLines={1}>
+                        {eaten ? eatenLine({ kcal: eaten.macros.kcal, meals: eaten.meals }) : 'Nada marcado'}
+                      </AppText>
+                    }
+                    onPress={() => router.push(`/comido/${past}`)}
+                  />
                 ))}
               </ListGroup>
             </Section>
           ) : null}
+
+          <ListGroup>
+            <ListRow left={<RowIcon name="history" />} title="Días anteriores" onPress={() => router.push('/comido')} />
+          </ListGroup>
         </>
       ) : (
         <>
@@ -673,5 +683,4 @@ const styles = StyleSheet.create({
   plans: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   totals: { gap: spacing.md },
-  weekRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
 });

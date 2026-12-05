@@ -15,6 +15,7 @@ import {
   type WeekRange,
 } from '@/domain/muscles';
 import { isSprint, planWarnings, type PlanWarning } from '@/domain/planWarnings';
+import { workoutKinds, type WorkoutKind } from '@/domain/workoutKind';
 import type { Db } from '../db';
 import { listCardio } from './cardio';
 import { listRoutines, listSlots } from './routines';
@@ -88,6 +89,20 @@ export async function workSetsOfSession(db: Db, sessionId: number): Promise<{ ex
      GROUP BY exercise_id`,
     sessionId,
   );
+}
+
+/**
+ * What each finished workout trained (1.6.4), for its icon: from its work sets, counted as in
+ * workSetsBetween. A workout without sets of exercises with muscles is not there.
+ */
+export async function sessionKinds(db: Db, musclesOf?: ReadonlyMap<number, ExerciseMuscles>): Promise<Map<number, WorkoutKind>> {
+  const rows = await db.getAllAsync<{ key: number; exerciseId: number; sets: number }>(
+    `SELECT s.session_id AS key, s.exercise_id AS exerciseId, COUNT(*) AS sets
+     FROM set_log s JOIN workout_session w ON w.id = s.session_id
+     WHERE w.status = 'finished' AND s.is_warmup = 0 AND s.reps > 0
+     GROUP BY s.session_id, s.exercise_id`,
+  );
+  return workoutKinds(rows, musclesOf ?? (await allExerciseMuscles(db)));
 }
 
 export interface MuscleWeekData {

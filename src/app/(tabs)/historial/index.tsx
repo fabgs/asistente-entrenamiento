@@ -1,8 +1,10 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useNavigation } from 'expo-router';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { Platform, SectionList, StyleSheet, View } from 'react-native';
+import { MonthCalendar, type DayMark, type LegendItem } from '@/components/MonthCalendar';
 import { RouteRowThumbnail } from '@/components/RouteMap';
 import {
+  AppText,
   Button,
   Divider,
   EmptyState,
@@ -16,7 +18,10 @@ import {
   SectionLabel,
   Segmented,
   SubtitleLines,
+  TabHeaderButton,
+  WORKOUT_KIND_ICON,
   cardioIcon,
+  workoutIcon,
 } from '@/components/ui';
 import {
   cardioEntries,
@@ -25,13 +30,18 @@ import {
   type CardioEntry,
   type ExerciseOverview,
 } from '@/db/repositories/progress';
-import { allExerciseMuscles } from '@/db/repositories/muscles';
+import { eatenByDate } from '@/db/repositories/diet';
+import { allExerciseMuscles, sessionKinds } from '@/db/repositories/muscles';
 import { routeCount } from '@/db/repositories/routes';
 import type { SessionSummaryRow } from '@/db/repositories/sessions';
 import { formatClock, formatDuration, formatKg, formatMetres, formatShortDate, formatSprintTime, formatTimeOfDay, NBSP, workoutTitle } from '@/domain/format';
+import { dayToOpen, monthOf, monthRange, shiftMonth } from '@/domain/calendar';
+import { eatenLine } from '@/domain/diet';
 import { decodeRoute } from '@/domain/gps';
 import type { ExerciseMuscles } from '@/domain/muscles';
-import { capitalize, countOf, formatDayMonth, formatMonth, groupByMonth, splitUnit } from '@/domain/progress';
+import { capitalize, countOf, formatDayMonth, formatDayTitle, formatMonth, groupByMonth, splitUnit } from '@/domain/progress';
+import { localDateString } from '@/domain/schedule';
+import { WORKOUT_KIND_LABEL, type WorkoutKind } from '@/domain/workoutKind';
 import { useLoader } from '@/hooks/data';
 import { colors, radius, spacing } from '@/theme';
 
@@ -45,11 +55,20 @@ const VIEWS: { value: HistoryView; label: string }[] = [
 
 // Remembered while the app is open: History opens on the last view used.
 let lastView: HistoryView = 'entrenos';
+// And as a list or as a calendar (1.6.4).
+let lastCalendar = false;
+
+/** What was ticked as eaten on a day: its row in the calendar. */
+interface EatenDay {
+  kcal: number;
+  meals: number;
+}
 
 type Item =
-  | { kind: 'workout'; key: string; session: SessionSummaryRow }
+  | { kind: 'workout'; key: string; session: SessionSummaryRow; type: WorkoutKind | undefined }
   | { kind: 'exercise'; key: string; exercise: ExerciseOverview; muscles: ExerciseMuscles | undefined }
-  | { kind: 'cardio'; key: string; entry: CardioEntry };
+  | { kind: 'cardio'; key: string; entry: CardioEntry }
+  | { kind: 'diet'; key: string; date: string; eaten: EatenDay };
 
 interface MonthSection {
   key: string;
@@ -63,8 +82,67 @@ interface HistoryData {
   workouts: SessionSummaryRow[];
   exercises: ExerciseOverview[];
   muscles: Map<number, ExerciseMuscles>;
+  /** What each workout trained: its icon (1.6.4). */
+  kinds: Map<number, WorkoutKind>;
   cardio: CardioEntry[];
   routes: number;
+  /** What was ticked as eaten each day, for the day chosen in the calendar. */
+  eaten: Map<string, EatenDay>;
+  today: string;
+}
+
+const KIND_ORDER: WorkoutKind[] = ['push', 'pull', 'upper', 'legs', 'full', 'core'];
+
+/** Everything recorded, by day: what the calendar marks and lists (1.6.4). */
+function byDay(data: HistoryData) {
+  const workouts = new Map<string, SessionSummaryRow[]>();
+  // The list is the latest first; a day reads in the order it happened.
+  for (const session of [...data.workouts].reverse()) workouts.set(session.date, [...(workouts.get(session.date) ?? []), session]);
+  const cardio = new Map<string, CardioEntry[]>();
+  for (const entry of [...data.cardio].reverse()) cardio.set(entry.date, [...(cardio.get(entry.date) ?? []), entry]);
+  const marks = new Map<string, DayMark>();
+  for (const date of new Set([...workouts.keys(), ...cardio.keys()])) {
+    const sessions = workouts.get(date) ?? [];
+    const kind = sessions.length > 0 ? data.kinds.get(sessions[0].id) : undefined;
+    const said = [sessions.length > 0 ? (kind ? WORKOUT_KIND_LABEL[kind] : 'Entreno') : null, cardio.has(date) ? 'cardio' : null].filter(Boolean);
+    marks.set(date, { icon: sessions.length > 0 ? workoutIcon(kind) : null, cardio: cardio.has(date), spoken: said.join(' y ') });
+  }
+  return { workouts, cardio, marks, recorded: [...marks.keys(), ...data.eaten.keys()] };
+}
+
+/** The day chosen in the calendar as one section: its workouts, its cardio and what was eaten. */
+function daySection(day: string, data: HistoryData, days: ReturnType<typeof byDay>): MonthSection {
+  const eaten = data.eaten.get(day);
+  return {
+    key: day,
+    title: formatDayTitle(day),
+    count: day === data.today ? 'Hoy' : '',
+    first: false,
+    data: [
+      ...(days.workouts.get(day) ?? []).map((s): Item => ({ kind: 'workout', key: `w${s.id}`, session: s, type: data.kinds.get(s.id) })),
+      ...(days.cardio.get(day) ?? []).map((c): Item => ({ kind: 'cardio', key: c.key, entry: c })),
+      ...(eaten ? [{ kind: 'diet', key: `d${day}`, date: day, eaten } satisfies Item] : []),
+    ],
+  };
+}
+
+/** The icons the month uses, named under the grid: they are new, and small. */
+function monthLegend(month: string, data: HistoryData, days: ReturnType<typeof byDay>): { kinds: LegendItem[]; cardio: boolean } {
+  const kinds = new Set<WorkoutKind>();
+  let plain = false;
+  for (const [date, sessions] of days.workouts) {
+    if (monthOf(date) !== month) continue;
+    const kind = data.kinds.get(sessions[0].id);
+    if (kind) kinds.add(kind);
+    else plain = true;
+  }
+  return {
+    kinds: [
+      ...KIND_ORDER.filter((k) => kinds.has(k)).map((k) => ({ icon: WORKOUT_KIND_ICON[k], label: WORKOUT_KIND_LABEL[k] })),
+      ...(plain ? [{ icon: workoutIcon(null), label: 'Entreno' }] : []),
+    ],
+    cardio: [...days.cardio.keys()].some((date) => monthOf(date) === month),
+  };
 }
 
 /** One section per month, newest first, with how many items it holds («12 entrenos»). */
@@ -89,7 +167,7 @@ function sectionsFor(view: HistoryView, data: HistoryData): MonthSection[] {
       return monthSections(
         data.workouts,
         (s) => s.date,
-        (s) => ({ kind: 'workout', key: `w${s.id}`, session: s }),
+        (s) => ({ kind: 'workout', key: `w${s.id}`, session: s, type: data.kinds.get(s.id) }),
         ['entreno', 'entrenos'],
       );
     case 'ejercicios':
@@ -111,31 +189,67 @@ const EMPTY: Record<HistoryView, { title: string; text: string }> = {
   cardio: { title: 'Sin cardio todavía', text: 'Aquí verás tus caminatas y el cardio que marques en Hoy.' },
 };
 
-/** Entrenos · Ejercicios · Cardio, each as rows grouped by month (PLAN.md §6.6). */
+/**
+ * Entrenos · Ejercicios · Cardio, each as rows grouped by month (PLAN.md §6.6). The button of the
+ * header turns it into a calendar (1.6.4): a month with what was done each day and, under it, the day
+ * chosen. The calendar has workouts and cardio together, so the three views give way to it.
+ */
 export default function HistoryScreen() {
+  const navigation = useNavigation();
   const [view, setViewState] = useState<HistoryView>(lastView);
-  const { data } = useLoader(
-    async (db): Promise<HistoryData> => ({
+  const [calendar, setCalendarState] = useState(lastCalendar);
+  // The month on view and its day chosen; null until a month is chosen: this one, on today.
+  const [chosen, setChosen] = useState<{ month: string; day: string | null } | null>(null);
+  const { data } = useLoader(async (db): Promise<HistoryData> => {
+    const muscles = await allExerciseMuscles(db);
+    const eaten = await eatenByDate(db, '0000-01-01', '9999-12-31');
+    return {
       workouts: await workoutHistory(db),
       exercises: await exercisesWithHistory(db),
-      muscles: await allExerciseMuscles(db),
+      muscles,
+      kinds: await sessionKinds(db, muscles),
       cardio: await cardioEntries(db),
       routes: await routeCount(db),
-    }),
-  );
+      eaten: new Map([...eaten].map(([date, day]) => [date, { kcal: day.macros.kcal, meals: day.meals }])),
+      today: localDateString(new Date()),
+    };
+  });
+  const days = useMemo(() => (data ? byDay(data) : null), [data]);
 
   const setView = (next: HistoryView) => {
     lastView = next;
     setViewState(next);
   };
 
-  if (!data) return <Loading />;
-  const sections = sectionsFor(view, data);
+  // Set before the first frame, as every header (1.6.3).
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TabHeaderButton
+          icon={calendar ? 'format-list-bulleted' : 'calendar-month-outline'}
+          label={calendar ? 'Ver como lista' : 'Ver como calendario'}
+          onPress={() => {
+            lastCalendar = !calendar;
+            setCalendarState(!calendar);
+          }}
+        />
+      ),
+    });
+  }, [navigation, calendar]);
+
+  if (!data || !days) return <Loading />;
+
+  const month = chosen?.month ?? monthOf(data.today);
+  const day = chosen ? chosen.day : data.today;
+  const range = monthRange(days.recorded, data.today);
+  const showMonth = (next: string) => setChosen({ month: next, day: dayToOpen(next, data.today, days.recorded) });
+  const monthWorkouts = data.workouts.filter((s) => monthOf(s.date) === month).length;
+  const sections = calendar ? (day ? [daySection(day, data, days)] : []) : sectionsFor(view, data);
 
   return (
     <View style={styles.screen}>
       <SectionList
-        key={view}
+        key={calendar ? 'calendar' : view}
         sections={sections}
         keyExtractor={(item) => item.key}
         renderSectionHeader={({ section }) => (
@@ -151,25 +265,50 @@ export default function HistoryScreen() {
         ItemSeparatorComponent={RowSeparator}
         // In the list (1.6.1): on iOS everything scrolls under the see-through header.
         ListHeaderComponent={
-          <>
-            <View style={styles.top}>
-              <Segmented options={VIEWS} value={view} onChange={setView} />
-            </View>
-            {/* Mis rutas lives with the walks, from the first one or the first route (PLAN.md §6.8). */}
-            {view === 'cardio' && (data.routes > 0 || data.cardio.some((c) => c.kind === 'gps')) ? <RoutesRow count={data.routes} /> : null}
-          </>
+          calendar ? (
+            <MonthCalendar
+              month={month}
+              today={data.today}
+              selected={day}
+              marks={days.marks}
+              summary={monthWorkouts > 0 ? countOf(monthWorkouts, 'entreno', 'entrenos') : 'Sin entrenos'}
+              legend={monthLegend(month, data, days)}
+              onSelect={(date) => setChosen({ month, day: date })}
+              onMonth={(delta) => showMonth(shiftMonth(month, delta))}
+              canGoBack={month > range.first}
+              canGoForward={month < range.last}
+            />
+          ) : (
+            <>
+              <View style={styles.top}>
+                <Segmented options={VIEWS} value={view} onChange={setView} />
+              </View>
+              {/* Mis rutas lives with the walks, from the first one or the first route (PLAN.md §6.8). */}
+              {view === 'cardio' && (data.routes > 0 || data.cardio.some((c) => c.kind === 'gps')) ? <RoutesRow count={data.routes} /> : null}
+            </>
+          )
+        }
+        // A day of the calendar with nothing says so under its name.
+        renderSectionFooter={({ section }) =>
+          section.data.length === 0 ? (
+            <AppText variant="muted" style={styles.nothing}>
+              Nada este día
+            </AppText>
+          ) : null
         }
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <View style={{ flex: 1 }} />
-            <EmptyState
-              icon="history"
-              title={EMPTY[view].title}
-              text={EMPTY[view].text}
-              action={<Button kind="secondary" title="Ir a Hoy" onPress={() => router.navigate('/')} />}
-            />
-            <View style={{ flex: 2 }} />
-          </View>
+          calendar ? undefined : (
+            <View style={styles.emptyBox}>
+              <View style={{ flex: 1 }} />
+              <EmptyState
+                icon="history"
+                title={EMPTY[view].title}
+                text={EMPTY[view].text}
+                action={<Button kind="secondary" title="Ir a Hoy" onPress={() => router.navigate('/')} />}
+              />
+              <View style={{ flex: 2 }} />
+            </View>
+          )
         }
         stickySectionHeadersEnabled={false}
         initialNumToRender={12}
@@ -183,17 +322,26 @@ export default function HistoryScreen() {
 function HistoryRow({ item }: { item: Item }) {
   switch (item.kind) {
     case 'workout':
-      return <WorkoutRow session={item.session} />;
+      return <WorkoutRow session={item.session} type={item.type} />;
     case 'exercise':
       return <ExerciseRow exercise={item.exercise} muscles={item.muscles} />;
     case 'cardio':
       return <CardioRow entry={item.entry} />;
+    case 'diet':
+      return (
+        <ListRow
+          title="Dieta"
+          subtitle={eatenLine(item.eaten)}
+          left={<RowIcon name="silverware-fork-knife" />}
+          onPress={() => router.push(`/comido/${item.date}`)}
+        />
+      );
   }
 }
 
 const dayOf = (iso: string) => capitalize(formatDayMonth(iso));
 
-function WorkoutRow({ session }: { session: SessionSummaryRow }) {
+function WorkoutRow({ session, type }: { session: SessionSummaryRow; type: WorkoutKind | undefined }) {
   const facts = [
     dayOf(session.date),
     countOf(session.setCount, 'serie', 'series'),
@@ -214,7 +362,7 @@ function WorkoutRow({ session }: { session: SessionSummaryRow }) {
       title={workoutTitle(session)}
       titleLines={1}
       subtitle={routine ? <SubtitleLines lines={[facts, routine]} /> : facts}
-      left={<RowIcon name="dumbbell" />}
+      left={<RowIcon name={workoutIcon(type)} />}
       onPress={() => router.push(`/workout/resumen/${session.id}`)}
     />
   );
@@ -332,4 +480,5 @@ const styles = StyleSheet.create({
   separatorBox: { backgroundColor: colors.card },
   routes: { paddingBottom: spacing.xl },
   emptyBox: { flex: 1 },
+  nothing: { paddingHorizontal: spacing.xs },
 });

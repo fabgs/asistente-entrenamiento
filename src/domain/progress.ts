@@ -192,6 +192,12 @@ export function formatDayMonth(iso: string): string {
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** A day as a title: «Jue 3 dic», with its year when it is not this one («Lun 4 mar 2024»). */
+export function formatDayTitle(iso: string, now = new Date()): string {
+  const date = parseIso(iso);
+  return capitalize(format(date, date.getFullYear() === now.getFullYear() ? 'EEE d MMM' : 'EEE d MMM yyyy', { locale: es }));
+}
+
 /** «1 serie», «11 series». */
 export const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 

@@ -20,6 +20,7 @@ import { addDietItem, addEatenFood, listFoods, type Food } from '@/db/repositori
 import { planSource, weekdaySource, type DietSource, type Meal } from '@/domain/diet';
 import { formatNumber, NBSP, normalizeForSearch } from '@/domain/format';
 import { kcalOf, macrosFor } from '@/domain/nutrition';
+import { localDateString } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
 import { useDb, useLoader } from '@/hooks/data';
 import { colors, radius, spacing, type } from '@/theme';
@@ -182,7 +183,7 @@ function AddToMeal({ food, to, meal, onAdded }: { food: Food; to: PickTarget; me
       />
       <AppText variant="caption" tabular>
         {formatNumber(kcal, 0)}
-        {NBSP}kcal{to.kind === 'date' ? ' · Solo hoy: el plan no cambia.' : ''}
+        {NBSP}kcal{to.kind === 'date' ? ` · ${to.date === localDateString(new Date()) ? 'Solo hoy' : 'Solo ese día'}: el plan no cambia.` : ''}
       </AppText>
       <Button size="lg" title="Añadir" disabled={grams <= 0 || adding} onPress={add} />
     </>

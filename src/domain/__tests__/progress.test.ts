@@ -5,6 +5,7 @@ import {
   distinctRecords,
   estimateOneRepMax,
   formatDayMonth,
+  formatDayTitle,
   formatMonth,
   groupByMonth,
   niceScale,
@@ -175,6 +176,9 @@ describe('history lists', () => {
   it('writes a day as «mar 3 nov»', () => {
     expect(formatDayMonth('2026-11-03')).toBe('mar 3 nov');
     expect(capitalize(formatDayMonth('2026-10-30'))).toBe('Vie 30 oct');
+    // The title of a day: with its year only when it is another one.
+    expect(formatDayTitle('2026-12-03', new Date(2026, 11, 5))).toBe('Jue 3 dic');
+    expect(formatDayTitle('2024-03-04', new Date(2026, 11, 5))).toBe('Lun 4 mar 2024');
   });
 
   it('counts in singular and plural', () => {

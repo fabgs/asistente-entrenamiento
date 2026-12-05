@@ -24,6 +24,7 @@ import type { CardioTracking } from '@/domain/cardioPlan';
 import { cardioSport, type CardioSport } from '@/domain/cardioSport';
 import { formatCountdown, formatDateWithYear, formatNumber, parseDecimal } from '@/domain/format';
 import { movementPattern, muscleLabel, type ExerciseMuscles, type MovementPattern } from '@/domain/muscles';
+import type { WorkoutKind } from '@/domain/workoutKind';
 import { ISO_WEEKDAYS, isoWeekdayOf, localDateString, pickerStartDate, today, WEEKDAY_NAMES } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
 import { cardOutline, colors, maxFontScale, quietTypes, radius, spacing, switchThumb, type, unitSize, weight, type TypeName } from '@/theme';
@@ -775,6 +776,21 @@ export function ExerciseIcon({ muscles }: { muscles: ExerciseMuscles | undefined
   const pattern = movementPattern(muscles);
   return <RowIcon name={pattern ? PATTERN_ICON[pattern] : 'dumbbell'} color={pattern ? colors.text : colors.muted} />;
 }
+
+/**
+ * The icon of a workout or a routine, by what it trains (1.6.4, `workoutKind`). Pushing, pulling, legs
+ * and core are the glyphs of their exercises; the plain dumbbell when it cannot be told.
+ */
+export const WORKOUT_KIND_ICON: Record<WorkoutKind, IconName> = {
+  push: PATTERN_ICON.push,
+  pull: PATTERN_ICON.pull,
+  upper: 'tshirt-crew',
+  legs: PATTERN_ICON.legs,
+  full: 'human',
+  core: PATTERN_ICON.core,
+};
+
+export const workoutIcon = (kind: WorkoutKind | null | undefined): IconName => (kind ? WORKOUT_KIND_ICON[kind] : 'dumbbell');
 
 /**
  * Glyphs drawn mirrored: the dumbbell rises to the right, like the app icon. A plain string list on

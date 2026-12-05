@@ -57,7 +57,9 @@ export function PhotoPager({
   const offsetX = useSharedValue(0);
   const offsetY = useSharedValue(0);
   // Where the current gesture started.
-  const start = useSharedValue({ scale: 1, x: 0, y: 0, focalX: 0, focalY: 0, zoomed: false });
+  const start = useSharedValue({ scale: 1, x: 0, y: 0, focalX: 0, focalY: 0, pinch: 1, zoomed: false });
+  // Fingers of the pinch at its last update.
+  const fingers = useSharedValue(2);
 
   // A rotation (or a new width) keeps the page in place.
   useEffect(() => {
@@ -81,22 +83,38 @@ export function PhotoPager({
     offsetY.set(animate ? withTiming(0, SETTLE) : 0);
   };
 
+  /** The pinch is measured from here: the photo as it is and the fingers where they are. */
+  const anchorPinch = (focalX: number, focalY: number, pinchScale: number) => {
+    'worklet';
+    start.set({
+      scale: scale.get(),
+      x: offsetX.get(),
+      y: offsetY.get(),
+      focalX: focalX - width / 2,
+      focalY: focalY - boxHeight.get() / 2,
+      pinch: pinchScale,
+      zoomed: true,
+    });
+    fingers.set(2);
+  };
+
   const pinch = usePinchGesture({
     onActivate: (e) => {
       'worklet';
-      start.set({
-        scale: scale.get(),
-        x: offsetX.get(),
-        y: offsetY.get(),
-        focalX: e.focalX - width / 2,
-        focalY: e.focalY - boxHeight.get() / 2,
-        zoomed: true,
-      });
+      anchorPinch(e.focalX, e.focalY, e.scale);
     },
     onUpdate: (e) => {
       'worklet';
+      // Letting go, one finger leaves first and the point between the fingers jumps to the one that
+      // is left (iOS keeps the pinch going): the photo stays where it was (1.6.4). If the second
+      // finger comes back, the pinch goes on from there.
+      if (e.numberOfPointers < 2) {
+        fingers.set(e.numberOfPointers);
+        return;
+      }
+      if (fingers.get() < 2) anchorPinch(e.focalX, e.focalY, e.scale);
       const s = start.get();
-      const next = Math.min(MAX_ZOOM, Math.max(1, s.scale * e.scale));
+      const next = Math.min(MAX_ZOOM, Math.max(1, (s.scale * e.scale) / s.pinch));
       const fit = fitted();
       scale.set(next);
       offsetX.set(clampOffset(pinchOffset(s.focalX, s.x, s.scale, e.focalX - width / 2, next), fit.width, width, next));

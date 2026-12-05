@@ -177,6 +177,26 @@ export function dayProgress<T extends PlannedFood, E extends EatenFood = EatenFo
   };
 }
 
+/** A meal of a day gone, as it was eaten. */
+export interface EatenMeal<E> {
+  meal: Meal;
+  entries: E[];
+  macros: Macros;
+}
+
+/**
+ * A day gone as it was eaten (1.6.4, «Lo comido»): its meals in order, each with what was ticked in
+ * it, and the total. Not against its plan: the plan of that day is not kept, and a food that has left
+ * the plan since loses its link to it (`itemId` null), so «fuera del plan» cannot be told on old days.
+ */
+export function eatenDay<E extends EatenFood>(eaten: readonly E[]): { meals: EatenMeal<E>[]; total: Macros } {
+  const meals = MEAL_KEYS.map((meal) => {
+    const entries = eaten.filter((e) => e.meal === meal);
+    return { meal, entries, macros: sumMacros(entries.map((e) => macrosFor(e, e.grams))) };
+  }).filter((m) => m.entries.length > 0);
+  return { meals, total: sumMacros(meals.map((m) => m.macros)) };
+}
+
 const mealsWord = (n: number) => (n === 1 ? '1 comida' : `${n} comidas`);
 const kcal = (value: number) => formatNumber(value, 0);
 
@@ -195,6 +215,9 @@ export function dietLine(progress: DayProgress<unknown>): string | null {
   const energy = done ? kcal(progress.eaten.kcal) : `${kcal(progress.eaten.kcal)} de ${kcal(progress.planned.kcal)}`;
   return `${meals} · ${energy}${NBSP}kcal`;
 }
+
+/** «3 comidas», under the kcal of a day in «Lo comido». */
+export const mealsCount = (meals: number): string => mealsWord(meals);
 
 /** What was ticked on a past day: «2210 kcal en 3 comidas». */
 export function eatenLine(day: { kcal: number; meals: number }): string {

@@ -84,6 +84,9 @@ export function macrosFor(food: FoodPer100g, grams: number): Macros {
   return { fat, carbs, protein, kcal: kcalOf(fat, carbs, protein) };
 }
 
+/** The targets of a day as macros, to count what was eaten against them. */
+export const targetMacros = (t: NutritionTargets): Macros => ({ kcal: t.targetKcal, protein: t.proteinG, fat: t.fatG, carbs: t.carbsG });
+
 export function sumMacros(items: Macros[]): Macros {
   return items.reduce(
     (acc, m) => ({

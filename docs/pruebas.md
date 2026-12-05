@@ -105,11 +105,17 @@ Las listas de arriba eran las de cada versión en el OnePlus. Desde la limpieza 
 - [ ] El fin del descanso con el móvil bloqueado: suena (en silencio, solo vibra) y la Actividad en directo pasa a «0:00» en verde.
 - [ ] El recordatorio diario llega a su hora.
 - [ ] Una caminata larga con el móvil bloqueado: la distancia y el ritmo cambian en la Actividad en directo, la pausa se ve y la Actividad se quita al terminar.
-- [ ] Guardar la imagen para compartir en Fotos.
-- [ ] 1.6.0: el tema «Sistema» al pasar el móvil a oscuro (la app cambia al volver a ella), el título de la Actividad en directo sin cortar, encuadrar la foto con los dedos, un peso solo de hoy y un ejercicio solo de hoy.
-- [ ] 1.6.1: la cabecera transparente, con lo de debajo desenfocado al desplazarse, en las pestañas y en los detalles; que nada empiece tapado por ella (Historial con su selector, Pesajes, el entreno, Ajustes); que el teclado no tape el botón de abajo en una pantalla con uno (el editor de un ejercicio, «Cambiar peso»), y la caminata, los mapas y la foto con la cabecera de siempre.
-- [ ] 1.6.2: que «Hay una copia más nueva» no vuelva a salir sin haber usado otro móvil (unos días marcando la dieta, saliendo y volviendo a la app), y que las rutas de Mis rutas, las gráficas de progreso y las fotos se abran siempre dibujadas.
-- [ ] 1.6.3: al entrar en una ruta, en una caminata del historial y en un entreno, que la cabecera no cambie al cargar.
+- [x] Guardar la imagen para compartir en Fotos. *(2026-12-05, con la 1.6.3: guarda. En el estilo Mapa salían líneas verticales entre teselas en la historia y en 4:5, y ninguna en la cuadrada: arreglado en la 1.6.4, abajo.)*
+- [x] 1.6.0: el tema «Sistema» al pasar el móvil a oscuro. *(2026-12-05: «sale y funciona».)*
+- [ ] 1.6.0: el título de la Actividad en directo sin cortar; en Compartir, con el estilo «Foto», encuadrar la foto con los dedos (arrastrar, pellizcar, dos toques la centran); dentro de un entreno, «Cambiar peso» → «Solo hoy» y, al final de la lista, «Añadir ejercicio solo hoy». *(2026-12-05: sin probar; lo que el usuario probó como «encuadrar» fue el zoom del visor de fotos, que va, con un salto al soltar: 1.6.4.)*
+- [x] 1.6.1: la cabecera transparente, con lo de debajo desenfocado al desplazarse, en las pestañas y en los detalles; que nada empiece tapado por ella (Historial con su selector, Pesajes, el entreno, Ajustes); que el teclado no tape el botón de abajo en una pantalla con uno (el editor de un ejercicio, «Cambiar peso»), y la caminata, los mapas y la foto con la cabecera de siempre. *(2026-12-05: «nada empieza tapado por la cabecera, el teclado no tapa lo de guardar, sube sobre el teclado… todo perfecto».)*
+- [ ] 1.6.2: que «Hay una copia más nueva» no vuelva a salir sin haber usado otro móvil (unos días marcando la dieta, saliendo y volviendo a la app). *(2026-12-05: no ha salido, pero con poco uso todavía; el usuario pidió no marcarla.)*
+- [x] 1.6.2: que las rutas de Mis rutas, las gráficas de progreso y las fotos se abran siempre dibujadas. *(2026-12-05: «de momento se me abren siempre dibujadas».)*
+- [x] 1.6.3: al entrar en una ruta, en una caminata del historial y en un entreno, que la cabecera no cambie al cargar. *(2026-12-05: «la cabecera ya no hace lo de ruta fugaz».)*
+- [ ] 1.6.4: la imagen para compartir de una caminata con el estilo Mapa, en historia y en 4:5, guardada en Fotos: sin rayas entre las teselas.
+- [ ] 1.6.4: en el visor de fotos, pellizcar y soltar rápido (un dedo antes que el otro): la foto se queda donde se dejó. Solo se puede ver en el iPhone.
+- [ ] 1.6.4: Historial → Entrenos, cada entreno con el icono de lo que entrenó (empuje, tirón, torso, pierna…); el botón de la cabecera lo pasa a calendario: cambiar de mes, tocar un día y abrir su entreno, su cardio y su «Dieta»; la tira de la semana de Rutinas con sus iconos.
+- [ ] 1.6.4: Dieta → Hoy → «Días anteriores»: los días marcados; abrir uno, cambiar los gramos de algo, quitarlo y deshacer, y añadir un alimento a un día pasado. Un día de «Esta semana» abre lo mismo.
 - [ ] Unos sprints con la recta marcada, para ver si el GPS del iPhone los mide (PLAN.md §13, «Pendientes sin versión»).
 
 **En el Android**, solo si vuelve a usarlo: calibrar los sprints con el GPS del chip (30.6, PLAN.md §13).

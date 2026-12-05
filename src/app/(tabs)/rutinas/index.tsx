@@ -15,6 +15,7 @@ import {
   Loading,
   Screen,
   TabHeaderButton,
+  workoutIcon,
   type IconName,
 } from '@/components/ui';
 import { listCardio, type CardioActivity } from '@/db/repositories/cardio';
@@ -22,8 +23,10 @@ import { listExercises } from '@/db/repositories/exercises';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
 import { createRoutine, listRoutines, listSlots, type Routine, type Slot } from '@/db/repositories/routines';
 import { listOpenChanges } from '@/db/repositories/weightChanges';
+import type { ExerciseMuscles } from '@/domain/muscles';
 import { ISO_WEEKDAYS, isoWeekdayOf, WEEKDAY_NAMES } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
+import { workoutKind, type WorkoutKind } from '@/domain/workoutKind';
 import { useDb, useLoader } from '@/hooks/data';
 import { queueWrite, reschedule } from '@/hooks/editing';
 import { colors, radius, spacing } from '@/theme';
@@ -41,6 +44,8 @@ const openDay = (day: IsoWeekday) => router.push({ pathname: '/cardio', params: 
 interface DayPlan {
   day: IsoWeekday;
   strength: string[];
+  /** What its routines train together: the icon of the day (1.6.4). */
+  kind: WorkoutKind | null;
   cardio: string;
 }
 
@@ -81,7 +86,7 @@ export default function RoutinesScreen() {
 
   return (
     <Screen>
-      <WeekCard today={data.today} days={weekPlan(data.routines, data.cardio)} />
+      <WeekCard today={data.today} days={weekPlan(data.routines, data.cardio, data.slots, data.muscles)} />
 
       {data.routines.length === 0 ? (
         <EmptyState
@@ -120,15 +125,27 @@ export default function RoutinesScreen() {
   );
 }
 
-function weekPlan(routines: Routine[], cardio: CardioActivity[]): DayPlan[] {
-  return ISO_WEEKDAYS.map((day) => ({
-    day,
-    strength: routines.filter((r) => r.weekdays.includes(day)).map((r) => r.name),
-    cardio: cardio
-      .filter((c) => c.weekday === day)
-      .map(cardioLabel)
-      .join(' · '),
-  }));
+function weekPlan(
+  routines: Routine[],
+  cardio: CardioActivity[],
+  slots: ReadonlyMap<number, Slot[]>,
+  muscles: ReadonlyMap<number, ExerciseMuscles>,
+): DayPlan[] {
+  return ISO_WEEKDAYS.map((day) => {
+    const own = routines.filter((r) => r.weekdays.includes(day));
+    return {
+      day,
+      strength: own.map((r) => r.name),
+      kind: workoutKind(
+        own.flatMap((r) => slots.get(r.id) ?? []),
+        muscles,
+      ),
+      cardio: cardio
+        .filter((c) => c.weekday === day)
+        .map(cardioLabel)
+        .join(' · '),
+    };
+  });
 }
 
 /**
@@ -195,9 +212,9 @@ function WeekCard({ today, days }: { today: IsoWeekday; days: DayPlan[] }) {
 
 /** One day of the folded week: strength, cardio only or rest. */
 function DayCell({ plan, today }: { plan: DayPlan; today: boolean }) {
-  const { day, strength, cardio } = plan;
+  const { day, strength, kind, cardio } = plan;
   const busy = strength.length > 0 || !!cardio;
-  const icon: IconName = strength.length > 0 ? 'dumbbell' : cardio ? 'run' : 'sofa-outline';
+  const icon: IconName = strength.length > 0 ? workoutIcon(kind) : cardio ? 'run' : 'sofa-outline';
   const what = [strength.join(' + '), cardio].filter(Boolean).join(' · ') || 'Descanso';
   return (
     <Pressable

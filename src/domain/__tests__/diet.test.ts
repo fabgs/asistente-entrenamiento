@@ -3,9 +3,11 @@ import {
   dayPlan,
   dayProgress,
   dietLine,
+  eatenDay,
   eatenLine,
   keptMealsLine,
   mealSources,
+  mealsCount,
   mealsLine,
   overridesOf,
   planSource,
@@ -210,5 +212,27 @@ describe('a day against its plan', () => {
   it('reads a past day', () => {
     expect(eatenLine({ kcal: 2210.4, meals: 3 })).toBe(`2210${NBSP}kcal en 3 comidas`);
     expect(eatenLine({ kcal: 512, meals: 1 })).toBe(`512${NBSP}kcal en 1 comida`);
+    expect(mealsCount(1)).toBe('1 comida');
+    expect(mealsCount(4)).toBe('4 comidas');
+  });
+
+  it('lays a day gone out as it was eaten (1.6.4)', () => {
+    // 100 g at 0/10/0 are 40 kcal; 50 g at 10/0/0 are 45.
+    const rice = { fatPer100g: 0, carbsPer100g: 10, proteinPer100g: 0 };
+    const oil = { fatPer100g: 10, carbsPer100g: 0, proteinPer100g: 0 };
+    const eaten: (EatenFood & { id: number })[] = [
+      { id: 1, itemId: 7, meal: 'cena', grams: 100, ...rice },
+      { id: 2, itemId: 3, meal: 'desayuno', grams: 200, ...rice },
+      // Its food left the plan since: it is still what was eaten.
+      { id: 3, itemId: null, meal: 'cena', grams: 50, ...oil },
+    ];
+    const day = eatenDay(eaten);
+    expect(day.meals.map((m) => m.meal)).toEqual(['desayuno', 'cena']);
+    expect(day.meals[1].entries.map((e) => e.id)).toEqual([1, 3]);
+    expect(day.meals[0].macros.kcal).toBeCloseTo(80);
+    expect(day.meals[1].macros.kcal).toBeCloseTo(85);
+    expect(day.total.kcal).toBeCloseTo(165);
+    expect(day.total.carbs).toBeCloseTo(30);
+    expect(eatenDay([])).toEqual({ meals: [], total: { fat: 0, carbs: 0, protein: 0, kcal: 0 } });
   });
 });

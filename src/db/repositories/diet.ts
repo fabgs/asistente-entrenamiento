@@ -495,6 +495,51 @@ export async function eatenByDate(db: Db, from: string, to: string): Promise<Map
   );
 }
 
+/** Every day with something ticked, the latest first (1.6.4): «Lo comido». */
+export async function eatenDays(db: Db): Promise<{ date: string; macros: Macros; meals: number }[]> {
+  const byDate = await eatenByDate(db, '0000-01-01', '9999-12-31');
+  return [...byDate].map(([date, day]) => ({ date, ...day })).sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+/** Anything eaten on a day as stored, of the plan (`itemId`) or off it, to put it back. */
+export interface StoredLogged extends StoredEaten {
+  itemId: number | null;
+}
+
+/**
+ * Correcting a day already gone (1.6.4): the grams of anything eaten on it, whether it came from the
+ * plan or not. Hoy keeps its own rules (a food of the plan is unticked, not removed).
+ */
+export async function setLoggedGrams(db: Db, id: number, grams: number): Promise<void> {
+  await db.runAsync('UPDATE diet_log SET grams = ? WHERE id = ?', grams, id);
+}
+
+/** Removes anything eaten on a day and returns it, for «Deshacer». */
+export async function removeLogged(db: Db, id: number): Promise<StoredLogged | null> {
+  const row = await db.getFirstAsync<StoredLogged>(
+    'SELECT id, date, meal, food_id AS foodId, grams, item_id AS itemId, created_at AS createdAt FROM diet_log WHERE id = ?',
+    id,
+  );
+  if (!row) return null;
+  await db.runAsync('DELETE FROM diet_log WHERE id = ?', id);
+  return row;
+}
+
+/** Puts it back; if its food has left the plan meanwhile, as something eaten off it. */
+export async function restoreLogged(db: Db, row: StoredLogged): Promise<void> {
+  await db.runAsync(
+    `INSERT OR IGNORE INTO diet_log (id, date, meal, food_id, grams, item_id, created_at)
+     VALUES (?, ?, ?, ?, ?, (SELECT id FROM diet_item WHERE id = ?), ?)`,
+    row.id,
+    row.date,
+    row.meal,
+    row.foodId,
+    row.grams,
+    row.itemId,
+    row.createdAt,
+  );
+}
+
 /** Everything a day of the diet is made of: the plans, what `date` says of its meals and what is ticked. */
 export async function loadDietDay(db: Db, date: string) {
   return {

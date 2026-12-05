@@ -71,8 +71,11 @@ export function PlanTotals({ totals, targets }: { totals: Macros; targets: Nutri
   );
 }
 
-/** What is ticked today against the plan of today: a count that fills up, not a verdict. */
-export function EatenTotals({ eaten, planned }: { eaten: Macros; planned: Macros }) {
+/**
+ * What is ticked today against the plan of today: a count that fills up, not a verdict. A day gone
+ * (1.6.4) is counted against the targets instead (`against`: what the screen reader says they are).
+ */
+export function EatenTotals({ eaten, planned, against = 'del plan' }: { eaten: Macros; planned: Macros; against?: string }) {
   return (
     <Grid
       cell={(i) => {
@@ -89,7 +92,7 @@ export function EatenTotals({ eaten, planned }: { eaten: Macros; planned: Macros
             of={goal}
             progress={of(eaten) / goal}
             color={colors.primary}
-            spoken={`${label}: ${figure} de ${formatNumber(goal, 0)} ${unit} del plan`}
+            spoken={`${label}: ${figure} de ${formatNumber(goal, 0)} ${unit} ${against}`}
           />
         );
       }}
@@ -222,6 +225,21 @@ export function ExtraRow({ entry, onPress }: { entry: DietLogEntry; onPress: () 
         <Icon name="plus-circle" size={22} color={colors.primary} />
       </View>
       <FoodColumns name={entry.foodName} food={entry} grams={entry.grams} muted note="Fuera del plan" />
+    </Pressable>
+  );
+}
+
+/** Something eaten on a day gone (1.6.4, «Lo comido»): what and how much; tapping it corrects it. */
+export function EatenRow({ entry, onPress }: { entry: DietLogEntry; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      android_ripple={{ color: colors.pressed }}
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.foodName}, ${formatNumber(entry.grams)} gramos, ${formatNumber(macrosFor(entry, entry.grams).kcal, 0)} kilocalorías`}
+      accessibilityHint="Cambia la cantidad o quítalo"
+      style={styles.foodRow}>
+      <FoodColumns name={entry.foodName} food={entry} grams={entry.grams} />
     </Pressable>
   );
 }

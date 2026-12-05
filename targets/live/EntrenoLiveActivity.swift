@@ -10,6 +10,7 @@ private let background = Color(red: 0x0E / 255, green: 0x11 / 255, blue: 0x16 / 
 struct EntrenoWidgets: WidgetBundle {
   var body: some Widget {
     EntrenoLiveActivity()
+    TodayWidget()
   }
 }
 

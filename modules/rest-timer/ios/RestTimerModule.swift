@@ -1,5 +1,6 @@
 import CommonCrypto
 import ExpoModulesCore
+import WidgetKit
 
 /** A walk for the Live Activity: what `liveWalk` (src/domain/liveActivity.ts) works out. */
 struct CardioActivityRecord: Record {
@@ -14,8 +15,9 @@ struct CardioActivityRecord: Record {
 
 /**
  * The app's own native module on iOS: the key of the encrypted copies (1.5.5; without it a copy made
- * on Android cannot be opened here) and, since 1.5.7, the Live Activity, through the same functions
- * Android uses for its fixed notification (LiveActivities.swift). The sprint beep, the GPS chip and
+ * on Android cannot be opened here), since 1.5.7 the Live Activity, through the same functions
+ * Android uses for its fixed notification (LiveActivities.swift), and since 1.7.1 the data of the
+ * «Hoy» widget (TodayWidgetStore.swift). The sprint beep, the GPS chip and
  * the volume buttons are Android only; the JS side does nothing when a function is missing.
  */
 public class RestTimerModule: Module {
@@ -61,6 +63,13 @@ public class RestTimerModule: Module {
 
     Function("endLiveActivities") {
       LiveActivities.shared.endAll()
+    }
+
+    // The data of the «Hoy» widget (1.7.1), left where the widget reads it; drawn again when it changed.
+    Function("setTodayWidget") { (snapshot: String) in
+      if TodayWidgetStore.write(snapshot) {
+        WidgetCenter.shared.reloadTimelines(ofKind: TodayWidgetStore.kind)
+      }
     }
 
     // PBKDF2-HMAC-SHA256 with a 32-byte result, as Pbkdf2.kt and Node's crypto.pbkdf2: on the

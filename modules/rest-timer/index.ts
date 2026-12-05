@@ -32,7 +32,7 @@ interface RestTimerNative {
   /** iOS only (1.5.7): the Live Activity of a walk, and ending whatever Live Activity there is. */
   showCardioActivity?: (walk: LiveCardio) => void;
   endLiveActivities?: () => void;
-  /** Android only (1.7.0): what the «Hoy» widget of the home screen draws. */
+  /** What the «Hoy» widget of the home screen draws (Android, 1.7.0; iPhone, 1.7.1). */
   setTodayWidget?: (snapshot: string) => void;
 }
 
@@ -175,9 +175,15 @@ export function endLiveActivities(): void {
   native?.endLiveActivities?.();
 }
 
+/** Whether this build has a «Hoy» widget to write for. */
+export function hasTodayWidget(): boolean {
+  return !!native?.setTodayWidget;
+}
+
 /**
- * Android (1.7.0): the data of the «Hoy» widget of the home screen, as JSON (a WidgetSnapshot, see
- * src/domain/todayWidget.ts); the widget is drawn again if it changed. False where there is no widget.
+ * The data of the «Hoy» widget of the home screen (Android, 1.7.0; iPhone, 1.7.1), as JSON (a
+ * WidgetSnapshot, see src/domain/todayWidget.ts); the widget is drawn again if it changed. False
+ * where there is no widget.
  */
 export function setTodayWidget(snapshot: string): boolean {
   if (!native?.setTodayWidget) return false;

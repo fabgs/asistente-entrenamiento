@@ -59,6 +59,23 @@ jobs:
             archive > build.log 2>&1 || { tail -200 build.log; exit 1; }
           tail -20 build.log
 
+      # El widget de Hoy (1.7.1) lee los datos de la app en un App Group, y SideStore solo lo registra
+      # (y solo deja ese permiso en su firma) si la app lo declara en la suya. La compilación va sin
+      # firmar, así que se firma «ad hoc», de dentro afuera, con ese único permiso; la firma de verdad
+      # la sigue poniendo SideStore.
+      - name: Declarar el App Group
+        run: |
+          APP=$(ls -d build/app.xcarchive/Products/Applications/*.app | head -1)
+          GROUP=signing/ios-app-group.entitlements
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 |
+              while IFS= read -r -d '' item; do codesign --force --sign - "$item"; done
+          fi
+          for appex in "$APP"/PlugIns/*.appex; do
+            if [ -d "$appex" ]; then codesign --force --sign - --entitlements "$GROUP" "$appex"; fi
+          done
+          codesign --force --sign - --entitlements "$GROUP" "$APP"
+
       - name: Empaquetar el .ipa
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
@@ -93,6 +110,27 @@ jobs:
             echo "::notice title=Extensiones::$(cd "$APP/PlugIns" && ls -d *.appex | tr '\n' ' ')· NSSupportsLiveActivities $(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$PLIST" 2>/dev/null || echo 'no')"
           else
             echo "::warning title=Extensiones::La app no lleva ninguna extensión (falta la de la Actividad en directo)"
+          fi
+          # El App Group declarado en la app y en cada extensión, y el widget de Hoy en el binario.
+          for item in "$APP" "$APP"/PlugIns/*.appex; do
+            [ -d "$item" ] || continue
+            GROUPS_IN=$(codesign -d --entitlements - --xml "$item" 2>/dev/null | tr -d '\n' | { grep -o 'group\.[A-Za-z0-9.-]*' || true; } | sort -u | tr '\n' ' ' || true)
+            if [ -n "$GROUPS_IN" ]; then
+              echo "::notice title=App Group::$(basename "$item"): $GROUPS_IN"
+            else
+              echo "::warning title=App Group::$(basename "$item") no declara ningún App Group: el widget de Hoy no tendrá datos"
+            fi
+          done
+          APPEX=$(ls -d "$APP"/PlugIns/*.appex 2>/dev/null | head -1)
+          FOUND=0
+          if [ -n "$APPEX" ]; then
+            # Sin -q: grep saldría al primer acierto y, con pipefail, «strings» daría el paso por fallido.
+            FOUND=$(strings "$APPEX/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APPEX/Info.plist")" | grep -c "La rutina y el cardio de hoy" || true)
+          fi
+          if [ "$FOUND" != "0" ]; then
+            echo "::notice title=Widget de Hoy::TodayWidget.swift está en la extensión"
+          else
+            echo "::warning title=Widget de Hoy::TodayWidget.swift no está en la extensión"
           fi
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")

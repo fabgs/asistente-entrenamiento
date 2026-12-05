@@ -1,0 +1,6 @@
+<resources>
+  <string name="today_widget_label">Hoy</string>
+  <string name="today_widget_description">La rutina y el cardio de hoy</string>
+  <string name="today_widget_open">Abre Entreno para ver tu día</string>
+  <string name="today_widget_done">Hecho</string>
+</resources>

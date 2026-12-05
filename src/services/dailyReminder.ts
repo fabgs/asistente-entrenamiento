@@ -6,6 +6,7 @@ import { getSettings } from '@/db/repositories/settings';
 import { buildDailyMessage, ISO_WEEKDAYS, isoToExpoWeekday, type DayPlan } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
 import { DAILY_CHANNEL_ID } from './notifications';
+import { refreshTodayWidget } from './todayWidget';
 
 const dailyId = (weekday: IsoWeekday) => `daily-${weekday}`;
 
@@ -29,10 +30,14 @@ let queue: Promise<void> = Promise.resolve();
 
 /**
  * Idempotent: replaces the 7 weekly reminders (PLAN.md §7.2). Call it on start-up and after any
- * change to routines, slots, weekdays, cardio or reminder settings.
+ * change to routines, slots, weekdays, cardio or reminder settings. The same changes are what the
+ * «Hoy» widget of the home screen shows (1.7.0), so it is told here too.
  */
 export function rescheduleDailyReminders(db: Db): Promise<void> {
-  queue = queue.catch(() => undefined).then(() => reschedule(db));
+  queue = queue
+    .catch(() => undefined)
+    .then(() => reschedule(db))
+    .finally(() => refreshTodayWidget(db));
   return queue;
 }
 

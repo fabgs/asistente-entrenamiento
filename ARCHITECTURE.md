@@ -4,9 +4,9 @@ Documentación técnica de la app: capas, pantallas y navegación, base de datos
 
 | | |
 |---|---|
-| Versión de la app | **1.6.5** (`versionCode` 36, `buildNumber` 36 en iOS, [app.json](app.json)) |
+| Versión de la app | **1.7.0** (`versionCode` 37, `buildNumber` 37 en iOS, [app.json](app.json)) |
 | Esquema de la BD | **20** (`PRAGMA user_version`, 20 migraciones) |
-| Revisado | 2026-12-05, camino de la 1.7.0 (la lista de la compra: `/compra`, `shopping.ts` y la migración 20; el mapa sin cobertura: `tileStore.ts` en dominio y servicios, `MapTile` y §5.17); 2026-12-05, versión 1.6.5 (en Compartir, la foto se encuadra en una capa a pantalla completa, `FramingScreen`; de la 1.6.4, dos pantallas nuevas, `/comido` y `/comido/:fecha`, «Lo comido»; Historial como calendario con `MonthCalendar`; el icono de lo que entrena un entreno, `workoutKind` y `sessionKinds`; las teselas de `RouteMap` montadas un píxel y el pellizco de `PhotoPager` cuando se levanta un dedo). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
+| Revisado | 2026-12-05, versión 1.7.0 (la lista de la compra: `/compra`, `shopping.ts` y la migración 20; el mapa sin cobertura: `tileStore.ts` en dominio y servicios, `MapTile` y §5.17; el widget de Hoy en Android: `todayWidget.ts` en dominio y servicios, `TodayWidget.kt` y §5.18); 2026-12-05, versión 1.6.5 (en Compartir, la foto se encuadra en una capa a pantalla completa, `FramingScreen`; de la 1.6.4, dos pantallas nuevas, `/comido` y `/comido/:fecha`, «Lo comido»; Historial como calendario con `MonthCalendar`; el icono de lo que entrena un entreno, `workoutKind` y `sessionKinds`; las teselas de `RouteMap` montadas un píxel y el pellizco de `PhotoPager` cuando se levanta un dedo). Lo que cambió en cada versión, en el [registro de cambios](docs/historial.md#registro-de-cambios). |
 
 **Índice**: [1. Capas](#1-resumen-y-capas) · [2. Pantallas](#2-pantallas) · [3. Mapa de navegación](#3-mapa-de-navegación) · [4. Base de datos](#4-base-de-datos) · [5. Flujos](#5-flujos-principales) · [6. Segundo plano y nativo](#6-segundo-plano-y-nativo) · [7. Mantener este documento](#7-cómo-mantener-este-documento)
 
@@ -45,7 +45,7 @@ App Android personal (un usuario, sin servidor) para entrenar fuerza con progres
 | [src/services/](src/services/) | Notificaciones, temporizadores, GPS, copias, cifrado, fotos, imagen para compartir. | Único sitio que toca `expo-notifications`, `expo-location`, la cámara y el selector de fotos, el módulo nativo y la red. |
 | [modules/rest-timer/](modules/rest-timer/) | Módulo nativo Kotlin: cuenta atrás en la pantalla de bloqueo, «Entreno en curso», burbuja, pitido de los sprints, parar con un botón, el GPS del chip para los sprints, PBKDF2. | Solo lo llaman los servicios. |
 | [data/seed/](data/seed/) | `catalog.json` (22 ejercicios y alimentos, va en la app) y `seed.json` (datos del Excel, solo pruebas). | |
-| [scripts/](scripts/) | Iconos, simulación de sprints en el emulador, descifrar una copia en el ordenador. | |
+| [scripts/](scripts/) | Iconos (los de la app y, con `generate_widget_icons.py`, los del widget de Hoy), simulación de sprints en el emulador, descifrar una copia en el ordenador. | |
 
 ### 1.3 Reglas entre capas
 
@@ -178,6 +178,7 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [routes.ts](src/domain/routes.ts) | Mis rutas: ¿repite una caminata una ruta? (`routeMatch`: salida y llegada, distancia, celdas de 25 m, sentido; `bestRouteMatch`), por qué una vez no compite por el mejor (`exclusionOf`), comparación con las anteriores y sus textos (`visitLines`, `routeRecords`, `routeQuestion`) y el récord de una ruta (`routeRecordText`, 1.4.10) |
 | [zoom.ts](src/domain/zoom.ts) | Geometría del zoom de las fotos (worklets): encaje, límites, pellizco sobre los dedos, página tras deslizar; el encuadre de la foto de la imagen para compartir (1.6.0: `PhotoFrame`, `coverRect`, `dragFrame`, `zoomFrame`) |
 | [progress.ts](src/domain/progress.ts) | Volumen, récords, 1RM estimado (Epley, hasta 12 reps), escalas de ejes, agrupar por meses, y la fecha de un día como título (`formatDayTitle`: «Jue 3 dic», 1.6.4) |
+| [todayWidget.ts](src/domain/todayWidget.ts) | La foto que dibuja el widget de Hoy (1.7.0): `widgetSnapshot` (los ítems de cada día de la semana, lo hecho con su fecha, textos y colores) y `widgetCardioIcon` (el mismo icono que `cardioIcon`) |
 | [shopping.ts](src/domain/shopping.ts) | La lista de la compra (1.7.0): `shoppingList` (la suma de cada alimento en los planes de los días de la semana elegidos, por nombre sin tildes, con su marca), `shoppingAmount` («840 g», «1,26 kg»), `shoppingLabel` («Quedan 15») y `shoppingText` (lo que falta, para enviar); `parseShoppingDays`/`serializeShoppingDays` |
 | [calendar.ts](src/domain/calendar.ts) | El mes de Historial como calendario (1.6.4): `monthGrid` (semanas de lunes a domingo), `shiftMonth`, `monthRange` (del mes de lo primero registrado al de hoy) y `dayToOpen` (hoy, o el último día con algo de otro mes) |
 | [workoutKind.ts](src/domain/workoutKind.ts) | Lo que entrena un entreno o un día de rutinas, para su icono (1.6.4): `workoutKind` (Empuje, Tirón, Torso, Pierna, Cuerpo completo o Core, de sus series por patrón de movimiento, con el 75 % como «casi todo») y `workoutKinds` (por grupos) |
@@ -206,7 +207,8 @@ Mientras `prepareDatabase()` no responde se ve una vista vacía del color de fon
 | [notifications.ts](src/services/notifications.ts) | Handler, canales, permisos, abrir ajustes de Android, `resetNotifications` | `_layout`, Ajustes, backup, entreno |
 | [restTimer.ts](src/services/restTimer.ts) | Alarma `rest-<sesión>` + cuenta atrás nativa del descanso | Entreno, Hoy |
 | [workoutInProgress.ts](src/services/workoutInProgress.ts) | Notificación fija «Entreno en curso» y sus textos | Entreno, Hoy, `_layout` |
-| [dailyReminder.ts](src/services/dailyReminder.ts) | Los 7 avisos semanales | `_layout`, Ajustes, `editing.ts`, backup |
+| [todayWidget.ts](src/services/todayWidget.ts) | `refreshTodayWidget`: le manda al widget de Hoy (Android) el plan de la semana y lo hecho hoy (§5.18); nunca falla | dailyReminder, Hoy |
+| [dailyReminder.ts](src/services/dailyReminder.ts) | Los 7 avisos semanales (y, al terminar, `refreshTodayWidget`: los mismos cambios son los que enseña el widget) | `_layout`, Ajustes, `editing.ts`, backup |
 | [cardioSession.ts](src/services/cardioSession.ts) | Iniciar (siguiendo una ruta o no), pausar, reanudar, terminar (y enlazar la caminata a la ruta que repite o seguía) y descartar cardio; seguir o dejar de seguir una ruta (`followRoute`) y el aviso (`setRouteAlert`) | Hoy, sesión de cardio, ruta, `_layout` |
 | [routeAlert.ts](src/services/routeAlert.ts) | Notificación inmediata al salirse de la ruta seguida, el recordatorio y la vuelta (`notifyFollow`), y quitarla (`dismissRouteAlert`) | `gpsTracker`, cardioSession, ruta |
 | [gpx.ts](src/services/gpx.ts) | Elegir un GPX y comprobarlo (`pickGpx`); exportar una caminata o una ruta (`shareWalkGpx`, `shareRouteGpx`) | Mis rutas, ruta, sesión de cardio |
@@ -819,6 +821,7 @@ flowchart TD
 | «Entreno en curso», cuenta atrás, burbuja (módulo nativo) | notificación 7341 | La app donde estaba (intent de lanzamiento, sin ruta) | `PendingIntent` del servicio |
 | «Grabando la ruta» / «Sprints» (expo-location) | servicio en primer plano | La app donde estaba | expo-location |
 | Alarma de respaldo del pitido | `AlarmClockInfo` | La app (intent de lanzamiento) | `SprintBeep.showIntent` |
+| Widget de Hoy (Android, 1.7.0) | `TodayWidgetProvider` | La app donde estaba (intent de lanzamiento, sin ruta) | `PendingIntent` de las `RemoteViews` |
 | Deep link | `entreno://<ruta>` | Cualquier ruta de §2.1 | expo-router |
 
 Con la app cerrada, el toque se recoge al arrancar con `getLastNotificationResponseAsync()` y luego se limpia.
@@ -1513,6 +1516,14 @@ No cambian con el tema: la imagen para compartir (`imageColors`), el icono, la p
 
 No se descarga nada que no esté en pantalla: lo prohíbe la política de las teselas de OpenStreetMap (PLAN.md §6.8). El mapa a pantalla completa (`InteractiveMap`) no usa este almacén.
 
+### 5.18 Widget de Hoy (Android)
+
+1. `refreshTodayWidget` ([todayWidget.ts](src/services/todayWidget.ts)) lee las rutinas con su número de ejercicios, el cardio, los entrenos terminados hoy y el cardio marcado hoy, y `widgetSnapshot` ([todayWidget.ts](src/domain/todayWidget.ts)) hace con ello la foto: los ítems de cada día de la semana (lunes primero; cada uno con su clave `r3`/`c7`, icono, nombre y detalle), lo hecho con su fecha, los textos y los colores del tema. Va como JSON a `setTodayWidget` del módulo.
+2. La llaman `rescheduleDailyReminders` (al arrancar y con cada cambio de rutinas, días o cardio) y el cargador de Hoy (cada vez que la pestaña se enfoca: lo recién hecho). En iOS no hace nada.
+3. `TodayWidget.save` ([TodayWidget.kt](modules/rest-timer/android/src/main/java/expo/modules/resttimer/TodayWidget.kt)) la guarda en `SharedPreferences` (`entreno_today_widget`) y, solo si cambió, redibuja los widgets colocados.
+4. `TodayWidget.draw` monta las `RemoteViews` (`widget_today.xml` y una `widget_today_row.xml` por fila): el día de la semana de ahora, las filas que caben en la altura que da el lanzador (`rowsThatFit`; si no caben todas, la última línea es «+N más»), lo hecho solo si su fecha es la de hoy, y el toque, que abre la app (intent de lanzamiento).
+5. Sin la app: Android llama a `onUpdate` cada 30 minutos (`updatePeriodMillis`), que vuelve a dibujar con la foto guardada; así cambia de día. También al cambiar el widget de tamaño.
+
 ---
 
 ## 6. Segundo plano y nativo
@@ -1526,6 +1537,7 @@ No se descarga nada que no esté en pantalla: lo prohíbe la política de las te
 | Alarma `rest-<sesión>` (`DATE`, `alarmClock`) | [restTimer.ts](src/services/restTimer.ts) | Fin del descanso | Sí (`AlarmManager`) |
 | Alarmas `cardio-<sesión>-<n>` / `-end` | [cardioTimer.ts](src/services/cardioTimer.ts) | Cambios de fase | Sí |
 | Avisos `daily-1` … `daily-7` (`WEEKLY`) | [dailyReminder.ts](src/services/dailyReminder.ts) | Recordatorio diario | Sí (programados por el sistema) |
+| Widget de Hoy: `TodayWidgetProvider` (`AppWidgetProvider`, `updatePeriodMillis` de 30 min) | [TodayWidget.kt](modules/rest-timer/android/src/main/java/expo/modules/resttimer/TodayWidget.kt) | La rutina y el cardio de hoy en la pantalla de inicio (1.7.0, §5.18) | Sí: lo dibuja el sistema con la foto guardada en `SharedPreferences` |
 | `RestTimerService` (servicio en primer plano `specialUse`) | [RestTimerService.kt](modules/rest-timer/android/src/main/java/expo/modules/resttimer/RestTimerService.kt) | Cuenta atrás en bloqueo, «Entreno en curso», burbuja | No: muere con el proceso |
 | `SprintBeep`: hilo en el proceso + `setAlarmClock` de respaldo + `SprintBeepReceiver` | [SprintBeep.kt](modules/rest-timer/android/src/main/java/expo/modules/resttimer/SprintBeep.kt) | Pitido de salida | El respaldo sí: la alarma 2 s antes levanta el proceso |
 
@@ -1569,6 +1581,7 @@ API en [modules/rest-timer/index.ts](modules/rest-timer/index.ts) (`requireOptio
 | `stopSprintGnss()` | `SprintGnss.stop` | Deja de escuchar y tira lo guardado | `gpsTracker` |
 | `takeSprintGnss()` | `SprintGnss.take` | Los puntos guardados desde la última llamada, el más antiguo primero y cada uno una sola vez: `{t, lat, lon, accuracy, speed, speedAccuracy, clockLagMs}`, con `t` en el reloj de los toques (la hora del punto por su tiempo desde el arranque, así un reloj del sistema desviado del GPS no desplaza el sprint). `null` si no está escuchando | `gpsTracker` |
 | `pbkdf2Sha256(password, salt, iterations)` | `Pbkdf2.sha256` (`AsyncFunction`) | Clave de las copias, fuera del hilo de JS | `services/backupCipher` |
+| `setTodayWidget(snapshot)` | `TodayWidget.save` | Guarda la foto del widget de Hoy (JSON) y lo redibuja si cambió; `false` donde no hay widget (iOS, un APK anterior) (1.7.0) | `services/todayWidget` |
 | `canDrawOverlays()` | `Settings.canDrawOverlays` | Permiso de la burbuja | `restTimer`, `notifications` |
 | `isIgnoringBatteryOptimizations()` | `PowerManager` | Si la app está fuera de la optimización de batería (`null` si no se sabe) | `notifications` |
 

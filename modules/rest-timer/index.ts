@@ -32,6 +32,8 @@ interface RestTimerNative {
   /** iOS only (1.5.7): the Live Activity of a walk, and ending whatever Live Activity there is. */
   showCardioActivity?: (walk: LiveCardio) => void;
   endLiveActivities?: () => void;
+  /** Android only (1.7.0): what the «Hoy» widget of the home screen draws. */
+  setTodayWidget?: (snapshot: string) => void;
 }
 
 /** A sprint stopped without the screen: with a volume button or the notification's «Parar». */
@@ -171,6 +173,16 @@ export function showCardioActivity(walk: LiveCardio): void {
 /** iOS (1.5.7): ends the Live Activity, whatever it shows. */
 export function endLiveActivities(): void {
   native?.endLiveActivities?.();
+}
+
+/**
+ * Android (1.7.0): the data of the «Hoy» widget of the home screen, as JSON (a WidgetSnapshot, see
+ * src/domain/todayWidget.ts); the widget is drawn again if it changed. False where there is no widget.
+ */
+export function setTodayWidget(snapshot: string): boolean {
+  if (!native?.setTodayWidget) return false;
+  native.setTodayWidget(snapshot);
+  return true;
 }
 
 export function canDrawOverlays(): boolean {

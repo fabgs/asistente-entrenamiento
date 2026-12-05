@@ -30,3 +30,12 @@ scripts, the seed data (data/seed/), the images in assets/images
 The third-party packages listed in package.json (Expo, React Native and
 the other npm dependencies) are not part of this repository; they are
 installed separately and keep their own licenses.
+
+The icons of the Android home-screen widget
+(modules/rest-timer/android/src/main/res/drawable/ic_widget_*.xml) are
+outlines of Material Design Icons (https://pictogrammers.com/library/mdi/),
+taken from the icon font of @expo/vector-icons by
+scripts/generate_widget_icons.py, and ic_rest_timer.xml in the same folder
+is the "timer" icon of Google's Material Icons. Both sets are licensed
+under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).

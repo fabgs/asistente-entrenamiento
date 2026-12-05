@@ -49,6 +49,7 @@ import { FollowRouteSheet } from '@/components/Routes';
 import { routeCount, routeList, type RouteListItem } from '@/db/repositories/routes';
 import { recentFirst } from '@/domain/routes';
 import { cancelRestEnd } from '@/services/restTimer';
+import { refreshTodayWidget } from '@/services/todayWidget';
 import { clearWorkoutInProgress } from '@/services/workoutInProgress';
 import { colors, spacing } from '@/theme';
 
@@ -74,6 +75,8 @@ export default function TodayScreen() {
     for (const r of routines) slotsByRoutine.set(r.id, await listSlots(db, r.id));
     const allCardio = await listCardio(db);
     const settings = await getSettings(db);
+    // The widget of the home screen shows the same day: what was just done gets its tick there too.
+    void refreshTodayWidget(db, now);
     return {
       now,
       date,

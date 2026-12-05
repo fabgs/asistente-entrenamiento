@@ -87,6 +87,11 @@ class RestTimerModule : Module() {
       Base64.encodeToString(key, Base64.NO_WRAP)
     }
 
+    // What the «Hoy» widget of the home screen draws (1.7.0): see TodayWidget.
+    Function("setTodayWidget") { snapshot: String ->
+      TodayWidget.save(context, snapshot)
+    }
+
     Function("canDrawOverlays") {
       RestTimerService.canDrawOverlays(context)
     }

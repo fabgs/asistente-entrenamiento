@@ -1,0 +1,93 @@
+import type { CardioTracking } from './cardioPlan';
+import { cardioSport } from './cardioSport';
+import { ISO_WEEKDAYS } from './schedule';
+import type { IsoWeekday } from './types';
+
+/**
+ * The «Hoy» widget of the home screen (1.7.0, PLAN.md §6.3): what the widget needs to draw any day
+ * without the app running. The plan is weekly, so the whole week goes in it and the widget picks its
+ * day; what is done is of one date, and the widget forgets it when the day changes.
+ */
+export type WidgetIcon = 'dumbbell' | 'walk' | 'run' | 'hike' | 'bike' | 'swim' | 'row' | 'timer' | 'check' | 'sprint';
+
+export interface WidgetItem {
+  /** «r3» for a routine, «c7» for a cardio activity: what `done` names. */
+  key: string;
+  icon: WidgetIcon;
+  name: string;
+  /** «6 ejercicios», or the target of the cardio («5 km»). */
+  detail: string | null;
+}
+
+export interface WidgetColors {
+  background: string;
+  text: string;
+  muted: string;
+  accent: string;
+}
+
+export interface WidgetSnapshot {
+  /** The items of each weekday, Monday first. */
+  days: WidgetItem[][];
+  /** The local date `done` is of. */
+  doneDate: string;
+  done: string[];
+  /** What it says on a day with nothing planned. */
+  restText: string;
+  /** «+{n} más», when not everything fits. */
+  moreText: string;
+  colors: WidgetColors;
+}
+
+export interface WidgetRoutine {
+  id: number;
+  name: string;
+  weekdays: IsoWeekday[];
+  exerciseCount: number;
+}
+
+export interface WidgetCardio {
+  id: number;
+  name: string;
+  weekday: IsoWeekday | null;
+  target: string | null;
+  tracking: CardioTracking;
+}
+
+const TRACKING_ICON: Record<CardioTracking, WidgetIcon> = { gps: 'walk', timer: 'timer', check: 'check', sprint: 'sprint' };
+
+/** The same icon the app gives a cardio activity (`cardioIcon`). */
+export function widgetCardioIcon(name: string, tracking: CardioTracking): WidgetIcon {
+  if (tracking === 'sprint') return 'sprint';
+  return cardioSport(name) ?? TRACKING_ICON[tracking];
+}
+
+const exercisesText = (count: number): string | null => (count === 0 ? null : count === 1 ? '1 ejercicio' : `${count} ejercicios`);
+
+/** The routines of each day, in their order, and then its cardio, as Hoy lists them. */
+export function widgetSnapshot(input: {
+  routines: readonly WidgetRoutine[];
+  cardio: readonly WidgetCardio[];
+  date: string;
+  doneRoutineIds: readonly number[];
+  doneCardioIds: readonly number[];
+  colors: WidgetColors;
+}): WidgetSnapshot {
+  const { routines, cardio, date, doneRoutineIds, doneCardioIds, colors } = input;
+  const days = ISO_WEEKDAYS.map((weekday): WidgetItem[] => [
+    ...routines
+      .filter((r) => r.weekdays.includes(weekday))
+      .map((r): WidgetItem => ({ key: `r${r.id}`, icon: 'dumbbell', name: r.name, detail: exercisesText(r.exerciseCount) })),
+    ...cardio
+      .filter((c) => c.weekday === weekday)
+      .map((c): WidgetItem => ({ key: `c${c.id}`, icon: widgetCardioIcon(c.name, c.tracking), name: c.name, detail: c.target?.trim() || null })),
+  ]);
+  return {
+    days,
+    doneDate: date,
+    done: [...new Set([...doneRoutineIds.map((id) => `r${id}`), ...doneCardioIds.map((id) => `c${id}`)])],
+    restText: 'Hoy no toca nada',
+    moreText: '+{n} más',
+    colors,
+  };
+}

@@ -696,9 +696,11 @@ Del usuario, el 2026-12-05, con la 1.7.1 en el iPhone: «el diseño es muy norma
 
 ### Fase 39 — Versión 1.8.0: catálogo grande de ejercicios
 Idea del usuario del 2026-11-30: «al usuario normal lo bueno sería darle una base de ejercicios mucho más grande». No necesita servidor. Detalle en [docs/ideas.md](docs/ideas.md), «Catálogo grande de ejercicios».
-- [ ] 39.1 Elegir la base (free-exercise-db o wger/exercemus) y comprobar la licencia de los textos y de las imágenes.
-- [ ] 39.2 Traducir al español nombres e instrucciones (una vez, revisado), asignar los músculos a la taxonomía propia de 18, el equipo y el icono, quitar duplicados y generar el catálogo.
-- [ ] 39.3 En la app: el catálogo pasa de 22 ejercicios a cientos, con su ficha (instrucciones, músculos e imágenes que se descargan al verlas y se guardan); los ejercicios propios, las rutinas y el historial no cambian.
+
+**Alcance, decidido por el usuario el 2026-12-06: solo datos.** «Yo quiero el catálogo como lo tengo, sin imágenes; simplemente sería añadir los ejercicios con los músculos, el equipo, icono y tal. Pero sin rediseñar nada, sería solo añadir datos.» Cambia lo planeado, que traía una ficha nueva con instrucciones e imágenes descargadas al verlas: eso queda fuera (si algún día se quiere, es otra fase). Cada ejercicio nuevo lleva lo mismo que los 22 de hoy y se ve en las pantallas que ya hay, sin tocarlas.
+- [ ] 39.1 Elegir la base (free-exercise-db o wger/exercemus) y comprobar la licencia de sus **datos** (nombres, músculos y equipo; las imágenes y las instrucciones no se usan, así que su licencia ya no cuenta).
+- [ ] 39.2 Preparar el catálogo: los nombres en español (una vez, revisados), los músculos pasados a la taxonomía propia de 18, el equipo y el icono, y quitar duplicados (también contra los 22 de hoy).
+- [ ] 39.3 En la app: el catálogo pasa de 22 ejercicios a cientos, como datos del catálogo que ya existe (una migración o la semilla, lo que use hoy); los ejercicios propios, las rutinas y el historial no cambian. Comprobar que la lista y su búsqueda siguen yendo fluidas con cientos de filas: es lo único de la interfaz que puede notarlo.
 
 ### 2.x — Cuentas, nube y social
 Propuesta en [docs/ideas.md](docs/ideas.md), «Cuentas, nube y social», para después de la 1.8.0. Pide antes la cuenta de Apple de pago y publicar en las tiendas.

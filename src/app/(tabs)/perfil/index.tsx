@@ -119,16 +119,25 @@ function ProfileBody({
   const targets = nutritionTargetsOf(profile, weight, today);
   const missing = missingForTargets({ ...profile, weightKg: weight });
 
+  // The moment the profile is complete, what it was for (1.8.1): the figure appeared in a row
+  // further down and nobody knew that was the answer.
+  const targetLine = (kcal: number) => `Tu objetivo: ${formatNumber(kcal, 0)}${NBSP}kcal al día`;
+  const seeTargets = { label: 'Ver', onPress: () => router.push('/objetivos') };
+
   const save = (patch: Partial<Profile>) => {
     setProfile((p) => ({ ...p, ...patch }));
     void updateProfile(db, patch);
+    const now = nutritionTargetsOf({ ...profile, ...patch }, weight, today);
+    if (!targets && now) showSnackbar(targetLine(now.targetKcal), seeTargets);
   };
 
   const saveWeight = async (date: string, kg: number) => {
     setSheet(null);
     await logWeight(db, date, kg);
     await onWeightsChanged();
-    showSnackbar(`Peso guardado: ${formatNumber(kg, 1)}${NBSP}kg`);
+    const now = date === today || weight === null ? nutritionTargetsOf(profile, kg, today) : null;
+    if (!targets && now) showSnackbar(`Peso guardado. ${targetLine(now.targetKcal)}`, seeTargets);
+    else showSnackbar(`Peso guardado: ${formatNumber(kg, 1)}${NBSP}kg`);
   };
 
   const removeWeight = async (entry: WeightEntry) => {

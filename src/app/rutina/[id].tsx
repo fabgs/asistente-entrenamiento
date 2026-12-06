@@ -148,6 +148,9 @@ export default function RoutineEditorScreen() {
 
       <Section label="Días">
         <DayPicker value={days} onChange={setDays} />
+        {days.length === 0 ? (
+          <AppText variant="caption">Sin día, no sale en Hoy: toca los días en que la haces. El punto marca hoy.</AppText>
+        ) : null}
       </Section>
 
       {/* In the order of the workout: the days, the warm-up, the exercises. */}

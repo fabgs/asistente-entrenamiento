@@ -1,12 +1,33 @@
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { showSnackbar } from '@/components/Dialog';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { showActions, showSnackbar } from '@/components/Dialog';
 import { SearchField } from '@/components/SearchField';
-import { AppText, Button, EmptyState, HeaderButton, ListGroup, ListRow, Loading, RowIcon, Screen, cardioIcon, useBusy } from '@/components/ui';
+import { Sheet } from '@/components/Sheet';
+import {
+  AppText,
+  Button,
+  EmptyState,
+  HeaderButton,
+  ListGroup,
+  ListRow,
+  Loading,
+  NumberRow,
+  RowIcon,
+  Screen,
+  cardioIcon,
+  useBusy,
+} from '@/components/ui';
 import { addCardio, hiddenCardioPresets, listCardio, setCardioPresetHidden } from '@/db/repositories/cardio';
-import { activityOfPreset, presetFields, presetTrackingLabel, searchCardioCatalog, type CardioPreset } from '@/domain/cardioCatalog';
+import {
+  activityOfPreset,
+  formatDoneMinutes,
+  presetFields,
+  presetTrackingLabel,
+  searchCardioCatalog,
+  type CardioPreset,
+} from '@/domain/cardioCatalog';
 import { ISO_WEEKDAYS, NO_DAY_PARAM } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
 import { emitDataChanged, queueWrite, reschedule, useOnDataChanged } from '@/hooks/editing';
@@ -31,6 +52,9 @@ export default function CardioCatalogScreen() {
   const weekday = forToday || dia === NO_DAY_PARAM ? null : (ISO_WEEKDAYS.find((d) => String(d) === dia) ?? 1);
   const db = useDb();
   const [query, setQuery] = useState('');
+  // «Ya lo he hecho» (1.8.1): the activity to tick in Hoy, and how long it was (0: not said).
+  const [done, setDone] = useState<CardioPreset | null>(null);
+  const [minutes, setMinutes] = useState(0);
   const [, run] = useBusy();
   const { data, reload } = useLoader(async (db) => ({ hidden: await hiddenCardioPresets(db) }));
   // «Deshacer» may come when the screen on view is the other list (the catalog, or its archived ones).
@@ -50,14 +74,33 @@ export default function CardioCatalogScreen() {
   const create = (name?: string) =>
     router.replace(`/cardio/actividad/nueva?dia=${weekday ?? NO_DAY_PARAM}${name ? `&nombre=${encodeURIComponent(name)}` : ''}` as Href);
 
+  /** In Hoy: the activity «sin día» of that name (added if there is none) is started, or ticked with `already`. */
+  const doToday = (preset: CardioPreset, already: { value: string | null } | null) =>
+    run(async () => {
+      const mine = activityOfPreset(preset, await listCardio(db));
+      const id = mine?.id ?? (await queueWrite(() => addCardio(db, null, presetFields(preset))));
+      if (!mine) reschedule(db);
+      doCardioInToday(id, already);
+      router.back();
+    });
+
+  const askDone = (preset: CardioPreset) => {
+    setMinutes(0);
+    setDone(preset);
+  };
+
   const pick = (preset: CardioPreset) =>
     run(async () => {
       if (forToday) {
-        const mine = activityOfPreset(preset, await listCardio(db));
-        const id = mine?.id ?? (await queueWrite(() => addCardio(db, null, presetFields(preset))));
-        if (!mine) reschedule(db);
-        doCardioInToday(id);
-        router.back();
+        // One that is only ticked has nothing to start. The others ask (1.8.1): tapping «Correr» to
+        // note a run already done started the GPS.
+        if (preset.tracking === 'check') askDone(preset);
+        else {
+          showActions([
+            { text: 'Empezar ahora', icon: 'play', onPress: doToday(preset, null) },
+            { text: 'Ya lo he hecho', icon: 'check', onPress: () => askDone(preset) },
+          ]);
+        }
         return;
       }
       const id = await queueWrite(() => addCardio(db, weekday, presetFields(preset)));
@@ -70,6 +113,8 @@ export default function CardioCatalogScreen() {
     run(async () => {
       await queueWrite(() => setCardioPresetHidden(db, preset.name, hidden));
       reload();
+      // With the keyboard up (after a search), the Snackbar and its «Deshacer» were under it (1.8.1).
+      Keyboard.dismiss();
       showSnackbar(hidden ? `«${preset.name}» archivada.` : `«${preset.name}» vuelve al catálogo.`, {
         label: 'Deshacer',
         onPress: async () => {
@@ -81,6 +126,8 @@ export default function CardioCatalogScreen() {
 
   const wanted = query.trim();
   const visible = searchCardioCatalog(query, data.hidden, archivedOnly);
+  // Looked for and archived: it says so and brings it back, instead of offering to create another.
+  const archivedFound = !archivedOnly && wanted && visible.length === 0 ? searchCardioCatalog(query, data.hidden, true) : [];
 
   return (
     <Screen>
@@ -96,6 +143,23 @@ export default function CardioCatalogScreen() {
       {visible.length === 0 ? (
         archivedOnly ? (
           <EmptyState icon={wanted ? 'magnify' : 'archive-outline'} title={wanted ? 'Ninguna actividad coincide' : 'No hay actividades archivadas'} />
+        ) : archivedFound.length > 0 ? (
+          <>
+            <AppText variant="secondary">{archivedFound.length === 1 ? 'Está archivada:' : 'Están archivadas:'}</AppText>
+            <ListGroup inset={72}>
+              {archivedFound.map((preset) => (
+                <ListRow
+                  key={preset.name}
+                  left={<RowIcon name={cardioIcon(preset.name, preset.tracking)} />}
+                  title={preset.name}
+                  subtitle={presetTrackingLabel(preset)}
+                  chevron={false}
+                  right="Recuperar"
+                  onPress={setHidden(preset, false)}
+                />
+              ))}
+            </ListGroup>
+          </>
         ) : (
           <EmptyState
             icon="magnify"
@@ -139,6 +203,29 @@ export default function CardioCatalogScreen() {
           )}
         </>
       )}
+      <Sheet visible={done !== null} title={done?.name ?? ''} onClose={() => setDone(null)}>
+        <NumberRow
+          label="Duración"
+          value={minutes}
+          onChange={setMinutes}
+          step={5}
+          min={0}
+          max={600}
+          format={(m) => (m > 0 ? formatDoneMinutes(m) : 'Sin apuntar')}
+        />
+        <AppText variant="caption">Queda hecha hoy, sin grabarla. La duración es opcional.</AppText>
+        <Button
+          size="lg"
+          icon="check"
+          title="Apuntar como hecha"
+          onPress={() => {
+            const preset = done;
+            setDone(null);
+            if (preset) doToday(preset, { value: minutes > 0 ? formatDoneMinutes(minutes) : null })();
+          }}
+        />
+      </Sheet>
+
       {/* Archived: out of the catalog; from here they come back, as the exercises do. */}
       {!archivedOnly && !wanted && data.hidden.length > 0 ? (
         <ListGroup>

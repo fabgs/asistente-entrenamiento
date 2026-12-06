@@ -117,7 +117,7 @@ export function RouteFollowPill({ view, name, paused }: { view: FollowView; name
 
 /**
  * «Seguir una ruta»: the saved routes (a tap starts following one), the switch of the alert and, when
- * starting a walk, «Caminar libre» at the bottom (`onFree`); from the walk's menu there is none.
+ * starting a walk, «Empezar sin ruta» at the bottom (`onFree`); from the walk's menu there is none.
  */
 export function FollowRouteSheet({
   visible,
@@ -152,7 +152,7 @@ export function FollowRouteSheet({
           <SwitchRow label="Avisar si me salgo" subtitle="También con la pantalla bloqueada" value={alertOn} onValueChange={onAlert} />
         </FormRow>
       </ListGroup>
-      {onFree ? <Button size="lg" icon="play" title="Caminar libre" onPress={onFree} /> : null}
+      {onFree ? <Button size="lg" icon="play" title="Empezar sin ruta" onPress={onFree} /> : null}
     </Sheet>
   );
 }

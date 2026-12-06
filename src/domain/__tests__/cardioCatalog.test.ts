@@ -4,6 +4,7 @@ import {
   parseHiddenPresets,
   presetFields,
   presetTrackingLabel,
+  formatDoneMinutes,
   searchCardioCatalog,
   setPresetHidden,
 } from '../cardioCatalog';
@@ -57,6 +58,13 @@ describe('cardio catalog', () => {
     expect(searchCardioCatalog('hiit').every((p) => p.plan === 'hiit')).toBe(true);
     expect(searchCardioCatalog('gps').every((p) => p.tracking === 'gps')).toBe(true);
     expect(searchCardioCatalog('petanca')).toEqual([]);
+  });
+
+  it('says how long a cardio ticked by hand was', () => {
+    expect(formatDoneMinutes(30)).toBe('30 min');
+    expect(formatDoneMinutes(60)).toBe('1 h');
+    expect(formatDoneMinutes(95)).toBe('1 h 35 min');
+    expect(formatDoneMinutes(0)).toBe('0 min');
   });
 
   it('is saved with the default plan of its kind and nothing else filled in', () => {

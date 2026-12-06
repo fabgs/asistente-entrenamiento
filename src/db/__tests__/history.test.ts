@@ -202,6 +202,31 @@ describe('cardio history', () => {
     ]);
   });
 
+  it('keeps what a cardio ticked by hand was («30 min», 1.8.1), and never over the result of a session', async () => {
+    const db = await seededDb();
+    const [walk, bike] = await cardioForWeekday(db, 1);
+    await setCardioDone(db, '2026-11-02', bike, true, '30 min');
+    // Unticked and ticked again without saying anything: what was said stays. Said again: it changes.
+    await setCardioDone(db, '2026-11-02', bike, false);
+    await setCardioDone(db, '2026-11-02', bike, true);
+    const value = async (activityId: number) =>
+      (await db.getFirstAsync<{ value: string | null }>(`SELECT value FROM cardio_log WHERE date = '2026-11-02' AND activity_id = ?`, activityId))?.value;
+    expect(await value(bike.id)).toBe('30 min');
+    await setCardioDone(db, '2026-11-02', bike, true, '45 min');
+    expect(await value(bike.id)).toBe('45 min');
+    expect((await cardioHistory(db))[0].activities).toMatchObject([{ kind: 'check', value: '45 min', sessionId: null }]);
+
+    // A recorded walk has its own result: ticking it by hand afterwards does not replace it.
+    const t0 = new Date(2026, 10, 2, 9, 0).getTime();
+    const session = await startCardioSession(db, walk, t0);
+    await addTrackPoints(db, walkPoints(t0, 300));
+    await finishCardioSession(db, session, t0 + 300_000);
+    const recorded = await value(walk.id);
+    expect(recorded).toBeTruthy();
+    await setCardioDone(db, '2026-11-02', walk, true, '10 min');
+    expect(await value(walk.id)).toBe(recorded);
+  });
+
   it('lists each walk with its start, distance and active time, the latest first', async () => {
     const db = await seededDb();
     const [walk, bike] = await cardioForWeekday(db, 1);

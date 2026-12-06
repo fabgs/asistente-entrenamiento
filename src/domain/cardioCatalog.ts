@@ -149,6 +149,15 @@ export function searchCardioCatalog(query: string, hidden: readonly string[] = [
     .map((r) => r.preset);
 }
 
+/** What a cardio ticked by hand says it was (1.8.1): «45 min», «1 h», «1 h 30 min». */
+export function formatDoneMinutes(minutes: number): string {
+  const whole = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
 /** The archived presets as they are stored: names of the catalog, each once, in its order. Anything else is dropped. */
 export function parseHiddenPresets(raw: string | null | undefined): string[] {
   let names: unknown;

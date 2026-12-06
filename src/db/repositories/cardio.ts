@@ -72,19 +72,27 @@ export async function cardioLogOn(db: Db, date: string): Promise<Map<number, Car
   return new Map(rows.map((r) => [r.activity_id, { value: r.value, sessionId: r.session_id }]));
 }
 
+/**
+ * Ticks (or unticks) an activity on a day. `value` (1.8.1) is what was done, said by hand («30 min»),
+ * for one done without recording it; it never replaces the result of a recorded session.
+ */
 export async function setCardioDone(
   db: Db,
   date: string,
   activity: CardioActivity,
   done: boolean,
+  value: string | null = null,
 ): Promise<void> {
   await db.runAsync(
-    `INSERT INTO cardio_log (date, activity_id, name, done) VALUES (?, ?, ?, ?)
-     ON CONFLICT(date, activity_id) DO UPDATE SET done = excluded.done`,
+    `INSERT INTO cardio_log (date, activity_id, name, done, value) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(date, activity_id) DO UPDATE SET
+       done = excluded.done,
+       value = CASE WHEN cardio_log.session_id IS NULL AND excluded.value IS NOT NULL THEN excluded.value ELSE cardio_log.value END`,
     date,
     activity.id,
     activity.name,
     int(done),
+    value,
   );
 }
 

@@ -43,7 +43,7 @@ import { dayProgress, dietLine, mealSources } from '@/domain/diet';
 import { formatDuration, formatLongDate, formatShortDate, workoutTitle } from '@/domain/format';
 import { allDoneMessage, isoWeekdayOf, localDateString, weekdaysLabel } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
-import { usePickedCardio } from '@/hooks/todayCardio';
+import { usePickedCardio, type AlreadyDone } from '@/hooks/todayCardio';
 import { maybeAutoBackup } from '@/services/backup';
 import { discardCardio, GPS_ERROR_MESSAGE, setRouteAlert, startCardio } from '@/services/cardioSession';
 import { FollowRouteSheet } from '@/components/Routes';
@@ -225,11 +225,11 @@ export default function TodayScreen() {
   };
 
   /** Ticked off without recording it; it says so (1.8.1: the sheet just closed and nobody knew). */
-  const tickCardio = async (activity: CardioActivity) => {
+  const tickCardio = async (activity: CardioActivity, value: string | null = null) => {
     const date = data.date;
-    await setCardioDone(db, date, activity, true);
+    await setCardioDone(db, date, activity, true, value);
     reload();
-    showSnackbar(`«${activity.name}», hecho`, {
+    showSnackbar(`«${activity.name}», hecho${value ? ` · ${value}` : ''}`, {
       label: 'Deshacer',
       onPress: async () => {
         await setCardioDone(db, date, activity, false);
@@ -306,7 +306,6 @@ export default function TodayScreen() {
   const doneRoutineIds = new Set(data.workoutsDone.map((s) => s.routineId));
   const pendingRoutines = data.today.filter((r) => !doneRoutineIds.has(r.id));
   const pool = cardioPool(data.allCardio, data.weekday, doneTimes);
-  const hasSlots = [...data.slotsByRoutine.values()].some((s) => s.length > 0);
   const nothingPending = pendingCardio.length === 0 && pendingRoutines.length === 0;
   const stale = !!data.active && data.now.getTime() - data.active.startedAt > STALE_SESSION_MS;
   // The routine card already has "Continuar entreno" when today's routine is the one running.
@@ -319,7 +318,11 @@ export default function TodayScreen() {
     router.push('/cardio/catalogo?hoy=1' as Href);
   };
   const showRoutineRow = data.others.length > 0 && !data.active;
-  const showLooseRow = hasSlots && !data.active;
+  // From the first day (1.8.1): the catalog comes with hundreds of exercises, so one can be done
+  // without having a routine (before, the row waited for a routine with exercises).
+  const showLooseRow = !data.active;
+  // Routines with exercises and no day: Hoy never offers them, and a new user has just made one.
+  const noDay = data.others.filter((r) => r.weekdays.length === 0 && (data.slotsByRoutine.get(r.id)?.length ?? 0) > 0);
   const dietDay = data.diet ? dayProgress(data.diet.items, mealSources(data.weekday, data.diet.overrides), data.diet.eaten) : null;
   // Null with nothing planned today: no row.
   const dietText = dietDay ? dietLine(dietDay) : null;
@@ -389,7 +392,24 @@ export default function TodayScreen() {
         hasDone ? (
           <EmptyState icon="check-circle-outline" title="Todo hecho por hoy" text={allDoneMessage(data.date)} />
         ) : data.today.length === 0 && data.cardio.length === 0 && (data.hasRoutines || data.allCardio.length > 0) ? (
-          <EmptyState icon="sofa-outline" title="Día de descanso" text="Hoy no hay nada programado." />
+          <EmptyState
+            icon="sofa-outline"
+            title="Día de descanso"
+            text={
+              noDay.length === 0 || data.active
+                ? 'Hoy no hay nada programado.'
+                : noDay.length === 1
+                  ? `Hoy no hay nada programado. «${noDay[0].name}» no tiene día: ponle uno en Rutinas o entrénala ahora.`
+                  : `Hoy no hay nada programado. Tienes ${noDay.length} rutinas sin día: ponles uno en Rutinas o entrena una ahora.`
+            }
+            action={
+              noDay.length === 0 || data.active ? undefined : noDay.length === 1 ? (
+                <Button kind="secondary" icon="play" title={`Entrenar «${noDay[0].name}»`} onPress={() => start(noDay[0])} />
+              ) : (
+                <Button kind="secondary" icon="swap-horizontal" title="Entrenar una rutina" onPress={() => setSheet('routine')} />
+              )
+            }
+          />
         ) : null
       ) : (
         <Section label="Para hoy">
@@ -544,13 +564,19 @@ export default function TodayScreen() {
           </ListGroup>
         </ScrollView>
       </Sheet>
-      <PickedInCatalog activities={data.allCardio} onPick={pickCardio} />
+      <PickedInCatalog activities={data.allCardio} onPick={(activity, done) => (done ? run(() => tickCardio(activity, done.value))() : pickCardio(activity))} />
     </Screen>
   );
 }
 
 /** Does the activity picked in the cardio catalog opened from «Hacer otro cardio», once Hoy is back on view with it. */
-function PickedInCatalog({ activities, onPick }: { activities: CardioActivity[]; onPick: (activity: CardioActivity) => void }) {
+function PickedInCatalog({
+  activities,
+  onPick,
+}: {
+  activities: CardioActivity[];
+  onPick: (activity: CardioActivity, done: AlreadyDone | null) => void;
+}) {
   usePickedCardio(activities, onPick);
   return null;
 }

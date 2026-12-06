@@ -335,6 +335,27 @@ export default function DietScreen() {
             />
           </ListGroup>
 
+          {/* What to aim at, also before there is a plan (1.8.1): a new user looked for it here. */}
+          {!data.targets ? (
+            <ListGroup>
+              <ListRow
+                left={<RowIcon name="account-alert-outline" color={colors.warning} />}
+                title="Completa tu perfil para ver objetivos"
+                subtitle="Con tu edad, altura y peso se calculan tus calorías"
+                onPress={() => router.push('/perfil')}
+              />
+            </ListGroup>
+          ) : progress.meals.length === 0 ? (
+            <ListGroup>
+              <ListRow
+                left={<RowIcon name="target" />}
+                title="Objetivos del día"
+                right={`${formatNumber(data.targets.targetKcal, 0)}${NBSP}kcal`}
+                onPress={() => router.push('/objetivos')}
+              />
+            </ListGroup>
+          ) : null}
+
           {progress.meals.length === 0 ? (
             <EmptyState
               icon="silverware-clean"

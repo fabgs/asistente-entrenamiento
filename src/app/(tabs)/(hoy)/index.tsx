@@ -456,7 +456,15 @@ export default function TodayScreen() {
               <DoneCardioRow key={`s${s.id}`} done={s} />
             ))}
             {checkedCardio.map((c) => (
-              <CardioRow key={`c${c.id}`} activity={c} done running={false} onToggle={() => toggleCardio(c)} onStart={() => beginCardio(c)} />
+              <CardioRow
+                key={`c${c.id}`}
+                activity={c}
+                done
+                said={data.cardioDone.get(c.id)?.value ?? null}
+                running={false}
+                onToggle={() => toggleCardio(c)}
+                onStart={() => beginCardio(c)}
+              />
             ))}
           </ListGroup>
         </Section>
@@ -621,12 +629,15 @@ function PoolRow({ entry, onPick, onMark }: { entry: PoolEntry<CardioActivity>; 
 function CardioRow({
   activity,
   done,
+  said = null,
   running,
   onToggle,
   onStart,
 }: {
   activity: CardioActivity;
   done: boolean;
+  /** Of one checked off: how long it was, if it was said («Ya lo he hecho», 1.8.1). */
+  said?: string | null;
   running: boolean;
   onToggle: () => void;
   onStart: () => void;
@@ -635,7 +646,8 @@ function CardioRow({
   // The target goes under the name: next to the check, the icon and «Iniciar» there is no room for both.
   const plan = [activity.target, details, activity.notes].filter(Boolean).join(' · ') || undefined;
   // One that is recorded with GPS, phases or sprints and was only checked off says so.
-  const subtitle = done && activity.tracking !== 'check' ? 'Sin grabar' : plan;
+  const unrecorded = activity.tracking !== 'check';
+  const subtitle = !done ? plan : said ? (unrecorded ? `${said} · sin grabar` : said) : unrecorded ? 'Sin grabar' : plan;
   const title = activity.name;
 
   return (

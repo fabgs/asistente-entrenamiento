@@ -341,7 +341,7 @@ export default function DietScreen() {
               <ListRow
                 left={<RowIcon name="account-alert-outline" color={colors.warning} />}
                 title="Completa tu perfil para ver objetivos"
-                subtitle="Con tu edad, altura y peso se calculan tus calorías"
+                subtitle="Para calcular tus calorías"
                 onPress={() => router.push('/perfil')}
               />
             </ListGroup>

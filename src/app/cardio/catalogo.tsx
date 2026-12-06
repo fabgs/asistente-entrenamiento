@@ -213,7 +213,7 @@ export default function CardioCatalogScreen() {
           max={600}
           format={(m) => (m > 0 ? formatDoneMinutes(m) : 'Sin apuntar')}
         />
-        <AppText variant="caption">Queda hecha hoy, sin grabarla. La duración es opcional.</AppText>
+        <AppText variant="caption">Queda hecha hoy, sin grabarla. La duración, en minutos, es opcional.</AppText>
         <Button
           size="lg"
           icon="check"

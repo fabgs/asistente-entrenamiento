@@ -803,7 +803,12 @@ function WarmupView({
             left={<ExerciseIcon muscles={nextMuscles} />}
             title={
               <View style={{ gap: 2 }}>
-                <AppText variant="label">Siguiente</AppText>
+                <View style={styles.nextHead}>
+                  <AppText variant="label">Siguiente</AppText>
+                  <AppText variant="label" style={{ color: colors.primary }}>
+                    Cambiar
+                  </AppText>
+                </View>
                 <AppText variant="rowTitle" numberOfLines={2}>
                   {nextSlot.exerciseName}
                 </AppText>
@@ -814,7 +819,6 @@ function WarmupView({
               isBodyweight(nextSlot),
               nextSlot.exercisePair,
             )}`}
-            right="Cambiar"
             onPress={onBrowse}
           />
         </ListGroup>
@@ -1488,7 +1492,12 @@ function RestView({
             left={<ExerciseIcon muscles={nextMuscles} />}
             title={
               <View style={{ gap: 2 }}>
-                <AppText variant="label">Siguiente</AppText>
+                <View style={styles.nextHead}>
+                  <AppText variant="label">Siguiente</AppText>
+                  <AppText variant="label" style={{ color: colors.primary }}>
+                    Cambiar
+                  </AppText>
+                </View>
                 <AppText variant="rowTitle" numberOfLines={2}>
                   {nextSlot.exerciseName}
                 </AppText>
@@ -1499,7 +1508,6 @@ function RestView({
               isBodyweight(nextSlot),
               nextSlot.exercisePair,
             )}`}
-            right="Cambiar"
             onPress={onBrowse}
           />
         ) : (
@@ -1558,6 +1566,8 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: colors.border },
   dotDone: { backgroundColor: colors.primary, borderColor: colors.primary },
+  // «Cambiar» next to «Siguiente»: as the row's `right` it left no room for the weight of the next set.
+  nextHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   restBar: {
     flex: 1,
     flexDirection: 'row',

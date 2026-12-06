@@ -24,6 +24,7 @@ El proyecto usa **Expo SDK 58** (React Native 0.88, TypeScript 6). Antes de toca
 - Notificaciones: `setNotificationHandler` usa `shouldShowBanner`/`shouldShowList`; los triggers llevan `type: SchedulableTriggerInputTypes.X` y `channelId`; `WEEKLY` usa 1 = domingo; `DATE` acepta `delivery: 'alarmClock'`.
 - TypeScript 6 no carga tipos globales por defecto: están declarados en `tsconfig.json` (`types: ["jest", "node"]`).
 - Instala dependencias con `npx expo install <paquete>` (resuelve versiones compatibles con el SDK).
+- El **compilador de React** está activado (`experiments.reactCompiler` en `app.json`) y da por constantes las variables `let` de un módulo: dentro de un componente o un hook, «copio la variable, la pongo a null y uso la copia» sale compilado como «la pongo a null y uso la variable» (1.8.1, `src/hooks/todayCardio.ts`). Ese leer-y-vaciar va en una función normal fuera del hook. Ni los tipos ni Jest lo ven: si en un release algo no hace lo que dice el código, mira el código compilado con `npx expo export:embed --platform android --dev false --minify false --entry-file node_modules/expo-router/entry.js --bundle-output <fuera del repo>/bundle.js --assets-dest <fuera del repo>/assets`.
 
 ## Compilar y probar
 

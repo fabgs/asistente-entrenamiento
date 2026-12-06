@@ -259,6 +259,7 @@ function pickBirthDate(value: string | null, onChange: (iso: string) => void) {
     mode: 'date',
     title: 'Fecha de nacimiento',
     maximumDate: todayDate(),
+    wheels: true,
     onPick: (date) => onChange(localDateString(date)),
   });
 }

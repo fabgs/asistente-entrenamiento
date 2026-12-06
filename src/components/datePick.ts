@@ -7,6 +7,8 @@ export interface DatePickRequest {
   /** The title of the sheet on iOS («Fecha de nacimiento», «Hora del aviso»). */
   title: string;
   maximumDate?: Date;
+  /** Android: wheels (day, month, year) instead of the calendar; for a date far back, as a birth date (1.8.1). */
+  wheels?: boolean;
   onPick: (date: Date) => void;
 }
 
@@ -27,6 +29,7 @@ export function pickDate(request: DatePickRequest): void {
       value: request.value,
       mode: request.mode,
       is24Hour: true,
+      display: request.wheels ? 'spinner' : 'default',
       maximumDate: request.maximumDate,
       onChange: (event, date) => {
         if (event.type === 'set' && date) request.onPick(date);

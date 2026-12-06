@@ -27,6 +27,10 @@ npx expo run:android   # build de desarrollo en el móvil o emulador conectado
 
 ## Instalar en el móvil
 
+Lo más fácil: en [Releases](https://github.com/fabgs/asistente-entrenamiento/releases) está cada versión, con `Entreno-<versión>.apk` para Android (descárgalo en el móvil, ábrelo y permite "instalar apps de origen desconocido"; encima de una versión anterior conserva los datos) y `Entreno-<versión>.ipa` para iPhone (más abajo).
+
+Para compilarlo tú:
+
 ```bash
 npx expo prebuild --platform android
 cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
@@ -62,8 +66,8 @@ GitHub compila la app de iPhone sin firmar ([.github/workflows/ios.yml](.github/
 
 **Cada versión de Entreno:**
 
-1. En GitHub: **Actions → iOS → Run workflow** (tarda unos 25 minutos).
-2. En el iPhone, con Safari y la sesión de GitHub iniciada: abre esa ejecución, baja a «Artifacts» y descarga `Entreno-<versión>-ios`. Es un `.zip`: tócalo en Archivos y sale `Entreno-<versión>.ipa`. Se borra de GitHub a los 2 días.
+1. En el iPhone, con Safari: abre [Releases](https://github.com/fabgs/asistente-entrenamiento/releases) y descarga `Entreno-<versión>.ipa` de la última versión (no hace falta iniciar sesión en GitHub).
+2. Para una compilación de prueba que no está en Releases: en GitHub, **Actions → iOS → Run workflow** (unos 25 minutos); después, con la sesión de GitHub iniciada, abre esa ejecución, baja a «Artifacts» y descarga `Entreno-<versión>-ios`. Es un `.zip`: tócalo en Archivos y sale el `.ipa`. Se borra de GitHub a los 2 días.
 3. En SideStore, con LocalDevVPN conectada: «My Apps» → «+» → elige el `.ipa`. Instalarlo encima de una versión anterior conserva los datos. Desde la 1.5.7 la app lleva una extensión (la Actividad en directo) y SideStore pregunta qué hacer con ella: elige **«Keep app extensions (register App ID for each extension)»** (gasta un App ID más de los 10 por semana de la cuenta gratuita, una vez). Si eliges quitarla, la app funciona igual pero sin la Actividad en directo.
 
 **Cada semana:** SideStore renueva solo en segundo plano si LocalDevVPN está conectada; si no, abre SideStore y toca el contador. Si se pasan los 7 días, Entreno no abre hasta renovar, pero no pierde nada.

@@ -1,12 +1,14 @@
 # La app de iPhone sin firmar (Entreno-<versión>.ipa), compilada en un Mac de GitHub: gratis en un
 # repositorio público. La firma la pone SideStore en el propio iPhone con un Apple ID gratuito
-# (AGENTS.md, «iPhone»). Se lanza a mano (Actions → iOS → Run workflow) o con una etiqueta ios-*.
+# (AGENTS.md, «iPhone»). Se lanza a mano (Actions → iOS → Run workflow) o con una etiqueta: ios-*
+# para probar (el .ipa queda de artefacto 2 días) o v* para publicar una versión (además, el .ipa
+# va a la Release de esa etiqueta; el .apk lo sube el autor desde su equipo, AGENTS.md «Publicar»).
 name: iOS
 
 on:
   workflow_dispatch:
   push:
-    tags: ['ios-*']
+    tags: ['ios-*', 'v*']
 
 permissions:
   contents: read
@@ -29,6 +31,9 @@ jobs:
     # Estándar (no -large ni -xlarge): las de pago se cobran también en repos públicos.
     runs-on: macos-26
     timeout-minutes: 90
+    # Solo para crear la Release de una etiqueta v* y subirle el .ipa.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -149,6 +154,19 @@ jobs:
           # Se borra pronto: el repositorio es público y no hace falta guardarlo.
           retention-days: 2
           if-no-files-found: error
+
+      # Una etiqueta de versión (v1.8.0) publica: el .ipa va a su Release, que puede existir ya si el
+      # .apk (scripts/release_apk.py, desde el equipo del autor) llegó antes.
+      - name: Publicar en la Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --title "Entreno ${TAG#v}" --notes-file .github/release-notes.md ||
+            true
+          gh release upload "$TAG" dist/*.ipa --clobber
 
       # Los errores como anotaciones: se leen en el resumen de la ejecución (y por la API) sin
       # descargar el registro entero.

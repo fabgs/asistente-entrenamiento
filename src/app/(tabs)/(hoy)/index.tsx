@@ -199,6 +199,9 @@ export default function TodayScreen() {
     const result = await startCardio(db, activity, followRouteId);
     if ('error' in result) {
       showDialog('No se puede grabar la ruta', GPS_ERROR_MESSAGE[result.error]);
+      // The permission dialog brought the app back to the front with the session still there:
+      // without this, Hoy kept an «En curso» row of a session that no longer exists.
+      reload();
       return;
     }
     const { sessionId, gpsError } = result;

@@ -159,7 +159,7 @@ export default function WorkoutScreen() {
   // A loose workout with nothing done yet is dropped on the way out: there is nothing to keep.
   const [leaving, setLeaving] = useState(false);
   const emptyLoose = data?.session.routineId === null && data.sets.length === 0;
-  usePreventRemove(!leaving && data?.session.status === 'in_progress' && (((resting || warming) && !browsing) || inSet), ({ repeat }) => {
+  const allowLeaving = usePreventRemove(!leaving && data?.session.status === 'in_progress' && (((resting || warming) && !browsing) || inSet), ({ repeat }) => {
     if (resting || warming) setBrowsing(true);
     else if (emptyLoose) {
       clearWorkoutInProgress();
@@ -205,12 +205,19 @@ export default function WorkoutScreen() {
     await reload();
   };
 
+  // Leaving for good (discarded or finished): from the warm-up, the rest or a set, the guard above
+  // would take it for a Back and keep the screen, showing the list of a workout that is gone.
+  const leave = (go: () => void) => {
+    setLeaving(true);
+    allowLeaving();
+    go();
+  };
+
   const finish = async () => {
     clearWorkoutInProgress();
     await cancelRestEnd(id);
     const result = await finishSession(db, id, toProgressionSettings(settings));
-    if (result === 'discarded') router.dismissTo('/');
-    else router.replace(`/workout/resumen/${id}?nuevo=1`);
+    leave(() => (result === 'discarded' ? router.dismissTo('/') : router.replace(`/workout/resumen/${id}?nuevo=1`)));
     maybeAutoBackup(db, undefined, { force: true });
   };
 
@@ -239,7 +246,7 @@ export default function WorkoutScreen() {
           clearWorkoutInProgress();
           await cancelRestEnd(id);
           await discardSession(db, id);
-          router.dismissTo('/');
+          leave(() => router.dismissTo('/'));
         },
       },
       { text: 'Cancelar', style: 'cancel' },

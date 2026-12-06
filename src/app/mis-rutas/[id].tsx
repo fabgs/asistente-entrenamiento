@@ -150,6 +150,8 @@ export default function RouteScreen() {
     const result = await startCardio(db, activity, route.id);
     if ('error' in result) {
       showDialog('No se puede grabar la ruta', GPS_ERROR_MESSAGE[result.error]);
+      // As in Hoy: the session it may have loaded behind the permission dialog is gone.
+      reload();
       return;
     }
     router.push({ pathname: '/cardio-sesion/[id]', params: { id: String(result.sessionId) } });

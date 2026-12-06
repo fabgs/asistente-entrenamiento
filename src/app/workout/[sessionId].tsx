@@ -388,6 +388,7 @@ export default function WorkoutScreen() {
           nextSlot={warmupNext}
           nextMuscles={warmupNext ? data.muscles.get(warmupNext.exerciseId) : undefined}
           nextSlotDone={warmupNext ? setsDone(warmupNext.id, sets) : 0}
+          onBrowse={() => setBrowsing(true)}
           onStart={async () => {
             await endWarmup(db, id, warmupNext?.id ?? null);
             await reload();
@@ -411,6 +412,7 @@ export default function WorkoutScreen() {
           nextSlot={nextSlot}
           nextMuscles={nextSlot ? data.muscles.get(nextSlot.exerciseId) : undefined}
           nextSlotDone={nextSlot ? setsDone(nextSlot.id, sets) : 0}
+          onBrowse={() => setBrowsing(true)}
           lastSet={lastSet}
           lastSlot={lastSet ? slots.find((s) => s.id === lastSet.slotId) : undefined}
           lastIsRecord={lastSet !== null && lastSet.id === recordSetId}
@@ -435,7 +437,7 @@ export default function WorkoutScreen() {
     const warmups = sets.filter((s) => s.slotId === current.id && s.isWarmup);
     const skip = async () => {
       await update({ currentSlotId: null, skippedSlotIds: [...skipped, current.id] });
-      showSnackbar('Ejercicio saltado', {
+      showSnackbar('Lo dejas para después: sigue en la lista', {
         label: 'Deshacer',
         onPress: () => update({ currentSlotId: current.id, skippedSlotIds: skipped.filter((s) => s !== current.id) }),
       });
@@ -445,6 +447,7 @@ export default function WorkoutScreen() {
         key={`${current.id}-${slotSets.length}`}
         title={title}
         slot={current}
+        onBrowse={loose ? undefined : () => update({ currentSlotId: null })}
         slotSets={slotSets}
         warmups={warmups}
         lastWarmups={data.warmupsBySlot.get(current.id) ?? []}
@@ -609,7 +612,7 @@ function ExerciseList({
                     {slot.exerciseName}
                   </AppText>
                   {slot.id === nextId && !rest && !warmup ? <Tag label="Siguiente" tone="success" /> : null}
-                  {skippedSlot ? <Tag label="Saltado" /> : null}
+                  {skippedSlot ? <Tag label="Para después" /> : null}
                   {slot.extra ? <Tag label="Solo hoy" /> : null}
                 </View>
               }
@@ -735,6 +738,7 @@ function WarmupView({
   nextSlot,
   nextMuscles,
   nextSlotDone,
+  onBrowse,
   onStart,
 }: {
   startedAt: number;
@@ -743,6 +747,8 @@ function WarmupView({
   nextSlot: Slot | null;
   nextMuscles: ExerciseMuscles | undefined;
   nextSlotDone: number;
+  /** To the list of exercises, to start with another one (1.8.1: nobody found it behind Back). */
+  onBrowse: () => void;
   onStart: () => Promise<void>;
 }) {
   const elapsed = useNow(500) - startedAt;
@@ -787,7 +793,7 @@ function WarmupView({
             accessibilityLabel={`Calentamiento, ${formatClock(elapsed)}`}>
             {formatClock(elapsed)}
           </AppText>
-          {lastMs !== null ? <AppText variant="secondary">La última vez: {formatMinutes(lastMs)}</AppText> : null}
+          <AppText variant="secondary">{lastMs !== null ? `La última vez: ${formatMinutes(lastMs)}` : 'Calienta lo que necesites'}</AppText>
         </View>
       </View>
 
@@ -808,6 +814,8 @@ function WarmupView({
               isBodyweight(nextSlot),
               nextSlot.exercisePair,
             )}`}
+            right="Cambiar"
+            onPress={onBrowse}
           />
         </ListGroup>
       ) : null}
@@ -882,6 +890,7 @@ function SetView({
   onWeight,
   onSkip,
   canSkip,
+  onBrowse,
   weightNote,
 }: {
   title: string;
@@ -902,6 +911,8 @@ function SetView({
   onSkip: () => void;
   /** A loose exercise is not skipped: going back drops it if it has no sets. */
   canSkip: boolean;
+  /** To the list of exercises (what Back does), where there is one worth seeing: a routine. */
+  onBrowse?: () => void;
   /** Where else the new weight applies: «también para las próximas sesiones» or the routine it belongs to. */
   weightNote: string;
 }) {
@@ -911,7 +922,9 @@ function SetView({
   const extra = setNumber > slot.sets;
   const bodyweight = isBodyweight(slot);
   const repsLabel = `Repeticiones${slot.perSide ? ' por lado' : ''}`;
-  const [reps, setReps] = useState(last[done] ?? last[last.length - 1] ?? defaultReps(slot.target));
+  // What was done last time in this set; without it (a new exercise), what the set before has just
+  // been (1.8.1: after 10 reps, the second set started again at 8).
+  const [reps, setReps] = useState(last[done] ?? slotSets[done - 1]?.reps ?? last[last.length - 1] ?? defaultReps(slot.target));
   const [sheet, setSheet] = useState<SheetState>(null);
   const [sheetReps, setSheetReps] = useState(0);
   const [sheetKg, setSheetKg] = useState(0);
@@ -974,7 +987,8 @@ function SetView({
 
   const menu = () =>
     showActions([
-      ...(canSkip ? [{ text: 'Saltar ejercicio', icon: 'skip-next-outline' as const, onPress: onSkip }] : []),
+      ...(onBrowse ? [{ text: 'Ver todos los ejercicios', icon: 'format-list-bulleted' as const, onPress: onBrowse }] : []),
+      ...(canSkip ? [{ text: 'Dejar para después', icon: 'skip-next-outline' as const, onPress: onSkip }] : []),
       ...(done > 0 ? [{ text: 'Añadir aproximación', icon: 'plus' as const, onPress: () => openWarmup(null) }] : []),
       {
         // A loose exercise in no routine has its own hidden slot: editing it is not editing a routine.
@@ -1001,6 +1015,7 @@ function SetView({
           title,
           headerRight: () => (
             <HeaderActions>
+              {onBrowse ? <IconButton icon="format-list-bulleted" label="Ejercicios" onPress={onBrowse} /> : null}
               <IconButton icon="dots-vertical" label="Más acciones" onPress={menu} />
             </HeaderActions>
           ),
@@ -1337,6 +1352,7 @@ function RestView({
   nextSlot,
   nextMuscles,
   nextSlotDone,
+  onBrowse,
   lastSet,
   lastSlot,
   lastIsRecord,
@@ -1357,6 +1373,8 @@ function RestView({
   nextMuscles: ExerciseMuscles | undefined;
   /** Sets already done of the next exercise: one left half done does not start at «Primera serie». */
   nextSlotDone: number;
+  /** To the list of exercises, to go on with another one. */
+  onBrowse: () => void;
   lastSet: SetLog | null;
   lastSlot: Slot | undefined;
   /** That set beat the best of its exercise (1.4.10). */
@@ -1481,6 +1499,8 @@ function RestView({
               isBodyweight(nextSlot),
               nextSlot.exercisePair,
             )}`}
+            right="Cambiar"
+            onPress={onBrowse}
           />
         ) : (
           <ListRow left={<RowIcon name="flag-checkered" color={colors.muted} />} title="Era la última serie" />

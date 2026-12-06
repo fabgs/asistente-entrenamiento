@@ -229,6 +229,8 @@ function SlotForm({
               label="Más acciones"
               onPress={() =>
                 showActions([
+                  // Also here (1.8.1): the row at the end of the screen was not found.
+                  { text: 'Ver progreso', icon: 'chart-line', onPress: () => router.push(`/progreso/${slot.exerciseId}`) },
                   { text: 'Quitar de la rutina', icon: 'minus-circle-outline', destructive: true, onPress: remove },
                 ])
               }

@@ -281,6 +281,14 @@ export default function SummaryScreen() {
           </ListGroup>
         ) : null}
 
+        {/* In sight (1.8.1): only in ⋮, those who wanted to correct a set tapped the exercise, which
+            opens its progress. */}
+        {finished && !correcting && !nuevo && work.length > 0 ? (
+          <View style={{ alignItems: 'flex-end', marginBottom: -spacing.sm }}>
+            <Button kind="text" icon="pencil-outline" title="Corregir series" onPress={() => setCorrecting(true)} />
+          </View>
+        ) : null}
+
         {slots.map((slot) => {
           const slotSets = work.filter((s) => s.slotId === slot.id);
           const warmups = sets.filter((s) => s.slotId === slot.id && s.isWarmup);

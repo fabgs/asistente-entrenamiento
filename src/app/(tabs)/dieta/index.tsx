@@ -22,6 +22,7 @@ import {
   Section,
   Segmented,
   SwitchRow,
+  HeaderActions,
   TabHeaderButton,
   TextField,
   useBusy,
@@ -119,7 +120,13 @@ export default function DietScreen() {
   const openMenu = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => <TabHeaderButton icon="dots-vertical" label="Más acciones" onPress={() => openMenu.current()} />,
+      // The shopping list up here (1.8.1): at the end of the tab, nobody found it.
+      headerRight: () => (
+        <HeaderActions>
+          <TabHeaderButton icon="cart-outline" label="Lista de la compra" onPress={() => router.push('/compra')} />
+          <TabHeaderButton icon="dots-vertical" label="Más acciones" onPress={() => openMenu.current()} />
+        </HeaderActions>
+      ),
     });
   }, [navigation]);
 
@@ -176,6 +183,7 @@ export default function DietScreen() {
       }
     }
     actions.push(
+      { text: 'Lista de la compra', icon: 'cart-outline', onPress: () => router.push('/compra') },
       { text: 'Objetivos del día', icon: 'target', onPress: () => router.push('/objetivos') },
       { text: 'Catálogo de alimentos', icon: 'food-apple-outline', onPress: () => router.push('/alimentos') },
     );
@@ -337,7 +345,7 @@ export default function DietScreen() {
             <View style={{ gap: spacing.sm }}>
               <EatenTotals eaten={progress.eaten} planned={progress.planned} />
               {data.amountHint && progress.meals.some((m) => m.items.length > 0) ? (
-                <AppText variant="caption">Mantén pulsado un alimento para cambiar su cantidad solo hoy.</AppText>
+                <AppText variant="caption">Toca los gramos de un alimento para cambiar su cantidad solo hoy.</AppText>
               ) : null}
             </View>
           )}

@@ -1,7 +1,7 @@
 import { router, useNavigation } from 'expo-router';
 import { Fragment, useCallback, useLayoutEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { showPrompt } from '@/components/Dialog';
+import { showActions, showPrompt } from '@/components/Dialog';
 import { RoutineCard } from '@/components/RoutineCard';
 import {
   AppText,
@@ -13,6 +13,8 @@ import {
   ListGroup,
   ListRow,
   Loading,
+  ROW_ICON_INSET,
+  RowIcon,
   Screen,
   TabHeaderButton,
   workoutIcon,
@@ -78,15 +80,37 @@ export default function RoutinesScreen() {
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => <TabHeaderButton icon="plus" label="Nueva rutina" onPress={newRoutine} />,
+      // «+» asks what (1.8.1): those who wanted an exercise of their own came here and found only routines.
+      headerRight: () => (
+        <TabHeaderButton
+          icon="plus"
+          label="Añadir"
+          onPress={() =>
+            showActions([
+              { text: 'Nueva rutina', icon: 'clipboard-list-outline', onPress: newRoutine },
+              { text: 'Nuevo ejercicio', icon: 'dumbbell', onPress: () => router.push({ pathname: '/ejercicio/[id]', params: { id: 'nuevo' } }) },
+            ])
+          }
+        />
+      ),
     });
   }, [navigation, newRoutine]);
 
   if (!data) return <Loading />;
 
+  const catalogRows = (
+    <ListGroup inset={ROW_ICON_INSET}>
+      <ListRow left={<RowIcon name="format-list-bulleted" />} title="Catálogo de ejercicios" right={String(data.exerciseCount)} onPress={() => router.push('/ejercicios')} />
+      <ListRow left={<RowIcon name="human" />} title="Series por músculo" onPress={() => router.push('/musculos')} />
+    </ListGroup>
+  );
+
   return (
     <Screen>
       <WeekCard today={data.today} days={weekPlan(data.routines, data.cardio, data.slots, data.muscles)} />
+
+      {/* Before the routines (1.8.1): after them, with four long cards, nobody saw these two. */}
+      {data.routines.length > 0 ? catalogRows : null}
 
       {data.routines.length === 0 ? (
         <EmptyState
@@ -117,10 +141,7 @@ export default function RoutinesScreen() {
         </View>
       )}
 
-      <ListGroup>
-        <ListRow title="Series por músculo" onPress={() => router.push('/musculos')} />
-        <ListRow title="Catálogo de ejercicios" right={String(data.exerciseCount)} onPress={() => router.push('/ejercicios')} />
-      </ListGroup>
+      {data.routines.length === 0 ? catalogRows : null}
     </Screen>
   );
 }

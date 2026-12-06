@@ -207,6 +207,7 @@ export function TickRow({
         grams={grams}
         muted={eaten}
         note={changed ? `Plan: ${formatNumber(item.grams)}${NBSP}g` : undefined}
+        onGrams={onAmount}
       />
     </Pressable>
   );
@@ -288,7 +289,28 @@ export function AddFoodRow({ title, onPress }: { title: string; onPress: () => v
   );
 }
 
-function FoodColumns({ name, food, grams, muted = false, note }: { name: string; food: FoodPer100g; grams: number; muted?: boolean; note?: string }) {
+function FoodColumns({
+  name,
+  food,
+  grams,
+  muted = false,
+  note,
+  onGrams,
+}: {
+  name: string;
+  food: FoodPer100g;
+  grams: number;
+  muted?: boolean;
+  note?: string;
+  /** In a row that ticks: tapping the grams changes them (1.8.1; before, only holding the row down). */
+  onGrams?: () => void;
+}) {
+  const amount = (
+    <AppText variant="secondary" tabular numberOfLines={1} style={[styles.grams, onGrams && styles.gramsLink]}>
+      {formatNumber(grams)}
+      {NBSP}g
+    </AppText>
+  );
   return (
     <>
       <View style={{ flex: 1 }}>
@@ -301,10 +323,20 @@ function FoodColumns({ name, food, grams, muted = false, note }: { name: string;
           </AppText>
         ) : null}
       </View>
-      <AppText variant="secondary" tabular numberOfLines={1} style={styles.grams}>
-        {formatNumber(grams)}
-        {NBSP}g
-      </AppText>
+      {onGrams ? (
+        <Pressable
+          onPress={() => {
+            Haptics.selectionAsync();
+            onGrams();
+          }}
+          hitSlop={{ top: 12, bottom: 12, left: 8, right: 4 }}
+          accessibilityRole="button"
+          accessibilityLabel={`Cambiar la cantidad de hoy: ${formatNumber(grams)} gramos`}>
+          {amount}
+        </Pressable>
+      ) : (
+        amount
+      )}
       <Value value={formatNumber(macrosFor(food, grams).kcal, 0)} unit="kcal" size="control" align="right" style={styles.kcal} />
     </>
   );
@@ -397,6 +429,7 @@ const styles = StyleSheet.create({
   // With the gap of the row, the name starts 12 dp after the circle.
   tick: { marginRight: spacing.xs },
   grams: { minWidth: 64, textAlign: 'right' },
+  gramsLink: { textDecorationLine: 'underline' },
   kcal: { minWidth: 72 },
   // The circle sits over those of the foods (the list has the same padding); the kcal, where a label's go.
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingLeft: spacing.lg, paddingRight: spacing.xs, minHeight: 24 },

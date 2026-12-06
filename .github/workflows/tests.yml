@@ -1,0 +1,68 @@
+# Lo de «antes de dar algo por terminado» (AGENTS.md), en una máquina limpia de GitHub: instalar
+# desde cero con el npm 10 de Node 22, tipos, lint y tests. Ve lo que este equipo (Windows, npm 11)
+# no: un lock que a `npm ci` no le vale y un import con las mayúsculas cambiadas. Corre en cada
+# push a una rama y antes de compilar el .ipa (ios.yml lo llama). No sustituye a pasarlos en local
+# antes del commit: aquí el fallo se ve con el commit ya subido.
+name: Tests
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+  push:
+    # ci-previews solo lleva los PNG del widget: no tiene package.json.
+    branches-ignore: ['ci-previews']
+
+permissions:
+  contents: read
+
+concurrency:
+  # Llamado desde ios.yml, github.workflow es «iOS»: no se pisa con el del push a la misma rama.
+  group: ${{ github.workflow }}-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependencias
+        run: npm ci 2>&1 | tee npm.log
+
+      # Los tres pasos corren aunque falle el anterior: una ejecución da todos los fallos.
+      - name: Tipos
+        if: ${{ !cancelled() }}
+        run: npm run typecheck 2>&1 | tee typecheck.log
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: npm run lint 2>&1 | tee lint.log
+
+      # El informador github-actions deja cada test fallido como anotación.
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: npx jest --ci --reporters=default --reporters=github-actions 2>&1 | tee jest.log
+
+      # Los errores como anotaciones: se leen por la API sin iniciar sesión (scripts/ios_runs.py
+      # tests.yml); el registro entero, no.
+      - name: Errores
+        if: failure()
+        run: |
+          for f in npm.log typecheck.log lint.log jest.log; do
+            [ -f "$f" ] || continue
+            grep -E "error TS|[0-9]+:[0-9]+ +error |ERR!|^FAIL |✕|Tests:|Test Suites:" "$f" | sort -u | head -10 | while IFS= read -r line; do
+              echo "::error title=$f::${line:0:900}"
+            done
+          done
+          true

@@ -20,7 +20,12 @@ defaults:
     shell: bash
 
 jobs:
+  # Antes de gastar 20 minutos de Mac: si los tipos, el lint o los tests fallan, no se compila.
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   ipa:
+    needs: tests
     # Estándar (no -large ni -xlarge): las de pago se cobran también en repos públicos.
     runs-on: macos-26
     timeout-minutes: 90

@@ -2,7 +2,7 @@
 (the errors, and what «Comprobar el .ipa» found).
 
 Unauthenticated GitHub API (60 requests an hour). Usage: python scripts/ios_runs.py [run_id]
-Another workflow's runs: python scripts/ios_runs.py widget-preview.yml
+Another workflow's runs: python scripts/ios_runs.py widget-preview.yml (or tests.yml)
 """
 import json
 import ssl

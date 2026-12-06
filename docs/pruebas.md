@@ -4,6 +4,7 @@ Las pruebas de la app: unitarias, integración, la lista manual en el dispositiv
 
 - **Unitarias** (Jest, `src/domain/__tests__`): nutrición, progresión, calendario/mensajes, máquina de estados, conversión de días, formateo es-ES. Son los fixtures de §4, §5 y §6.2.
 - **Integración** (`src/db/__tests__`): importación del seed, sesiones y recomendaciones sobre SQLite real en memoria (`node:sqlite` vía `createTestDb()`).
+- **En GitHub** ([tests.yml](../.github/workflows/tests.yml), desde el 2026-12-06): tipos, lint y las dos anteriores en cada push a una rama y antes de compilar el `.ipa`, en Linux, en UTC y con `npm ci`. Es una red, no el sustituto de pasarlas en local antes del commit.
 - **Manual en dispositivo** (checklist antes de cerrar las fases 2 y 3):
   - [x] Descanso suena con pantalla bloqueada (≤ 3 s). OnePlus 7 Pro, Android 12: 1,7 s y 1,1 s de retraso medidos con `dumpsys`.
   - [x] Descanso suena con la app cerrada desde multitarea (el servicio de la cuenta atrás mantiene vivo el proceso; la alarma es de `AlarmManager`).

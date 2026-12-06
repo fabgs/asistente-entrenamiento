@@ -23,6 +23,7 @@ import {
   Segmented,
   SwitchRow,
   HeaderActions,
+  HeaderTextButton,
   TabHeaderButton,
   TextField,
   useBusy,
@@ -123,7 +124,8 @@ export default function DietScreen() {
       // The shopping list up here (1.8.1): at the end of the tab, nobody found it.
       headerRight: () => (
         <HeaderActions>
-          <TabHeaderButton icon="cart-outline" label="Lista de la compra" onPress={() => router.push('/compra')} />
+          {/* With its word (1.8.2): the cart alone was found, but nobody was sure what it was. */}
+          <HeaderTextButton icon="cart-outline" title="Compra" label="Lista de la compra" onPress={() => router.push('/compra')} />
           <TabHeaderButton icon="dots-vertical" label="Más acciones" onPress={() => openMenu.current()} />
         </HeaderActions>
       ),
@@ -520,7 +522,8 @@ export default function DietScreen() {
           <GramsEditor
             key={`plan-${amount.item.id}`}
             item={{ ...amount.item, grams: amount.grams }}
-            note={`${amount.eaten ? 'Solo hoy' : 'Lo marca como comido, solo hoy'}. El plan sigue con ${formatNumber(amount.item.grams)}${NBSP}g.`}
+            note={`Solo hoy. El plan sigue con ${formatNumber(amount.item.grams)}${NBSP}g.`}
+            saveLabel={amount.eaten ? 'Guardar' : 'Guardar y marcar como comido'}
             onSave={saveAmount}
           />
         ) : amount?.kind === 'extra' ? (

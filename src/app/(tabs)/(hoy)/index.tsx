@@ -1,7 +1,7 @@
 import { router, useNavigation, type Href } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { showDialog, showSnackbar } from '@/components/Dialog';
+import { showDialog, showPrompt, showSnackbar } from '@/components/Dialog';
 import { RoutineCard } from '@/components/RoutineCard';
 import { Sheet } from '@/components/Sheet';
 import {
@@ -25,7 +25,7 @@ import { cardioLogOn, listCardio, setCardioDone, type CardioActivity } from '@/d
 import { cardioSessionsOn, getActiveCardioSession, getCardioSession, type DoneCardioSession } from '@/db/repositories/cardioSessions';
 import { loadDietDay } from '@/db/repositories/diet';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
-import { listRoutines, listSlots, type Routine, type Slot } from '@/db/repositories/routines';
+import { createRoutine, listRoutines, listSlots, type Routine, type Slot } from '@/db/repositories/routines';
 import {
   discardSession,
   finishedSessionsOn,
@@ -43,6 +43,7 @@ import { dayProgress, dietLine, mealSources } from '@/domain/diet';
 import { formatDuration, formatLongDate, formatShortDate, workoutTitle } from '@/domain/format';
 import { allDoneMessage, isoWeekdayOf, localDateString, weekdaysLabel } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
+import { queueWrite, reschedule } from '@/hooks/editing';
 import { usePickedCardio, type AlreadyDone } from '@/hooks/todayCardio';
 import { maybeAutoBackup } from '@/services/backup';
 import { discardCardio, GPS_ERROR_MESSAGE, setRouteAlert, startCardio } from '@/services/cardioSession';
@@ -328,6 +329,17 @@ export default function TodayScreen() {
   const dietText = dietDay ? dietLine(dietDay) : null;
   const dietDone = !!dietDay && dietDay.mealsDone === dietDay.meals.length;
 
+  // Straight to the name and the editor (1.8.2): through the Rutinas tab, empty, «Nueva rutina» had
+  // to be found and tapped again.
+  const newRoutine = async () => {
+    const name = await showPrompt('Nueva rutina', { value: '', placeholder: 'Por ejemplo: Piernas', confirm: 'Crear' });
+    if (name === null) return;
+    const id = await queueWrite(() => createRoutine(db, name.trim() || 'Nueva rutina'));
+    reschedule(db);
+    router.push(`/rutina/${id}`);
+  };
+  const nothingPlanned = !data.hasRoutines && data.allCardio.length === 0;
+
   const profileRow =
     missingProfile.length > 0 ? (
       <ListGroup>
@@ -342,15 +354,16 @@ export default function TodayScreen() {
 
   return (
     <Screen>
-      {!data.hasRoutines && data.allCardio.length === 0 ? (
+      {nothingPlanned ? (
         <EmptyState
           icon="calendar-blank-outline"
           title="Monta tu semana"
           text="Crea tus rutinas con ejercicios del catálogo, asígnales días y añade el cardio. Aquí verás lo que toca hoy."
           action={
             <View style={{ alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.sm }}>
-              <Button title="Crear una rutina" icon="dumbbell" onPress={() => router.push('/rutinas')} />
-              <Button kind="secondary" title="Añadir cardio" icon="walk" onPress={() => router.push('/cardio')} />
+              <Button title="Crear una rutina" icon="dumbbell" onPress={newRoutine} />
+              {/* «Planificar» (1.8.2): «Añadir cardio» was taken for noting down one already done. */}
+              <Button kind="secondary" title="Planificar el cardio de la semana" icon="walk" onPress={() => router.push('/cardio')} />
             </View>
           }
         />
@@ -389,7 +402,8 @@ export default function TodayScreen() {
       ) : null}
 
       {nothingPending ? (
-        hasDone ? (
+        // With no plan yet, «Monta tu semana» above says it all: «Todo hecho por hoy» under it, after a loose exercise, made no sense.
+        hasDone && nothingPlanned ? null : hasDone ? (
           <EmptyState icon="check-circle-outline" title="Todo hecho por hoy" text={allDoneMessage(data.date)} />
         ) : data.today.length === 0 && data.cardio.length === 0 && (data.hasRoutines || data.allCardio.length > 0) ? (
           <EmptyState
@@ -488,6 +502,12 @@ export default function TodayScreen() {
               onPress={() => (pool.length > 0 ? setSheet('cardio') : openCatalog())}
               left={<Icon name="run" size={22} color={colors.muted} />}
               title="Hacer otro cardio"
+              subtitle={
+                // Two lines if it needs them: cut, it lost «ya hecho», which is what it is there to say.
+                <AppText variant="secondary" numberOfLines={2}>
+                  Ahora, o apuntar uno ya hecho
+                </AppText>
+              }
             />
           ) : null}
           {showRoutineRow ? (
@@ -554,21 +574,22 @@ export default function TodayScreen() {
       <Sheet visible={sheet === 'cardio'} title="Hacer otro cardio" onClose={() => setSheet(null)}>
         <ScrollView style={{ flexGrow: 0 }}>
           <ListGroup style={{ backgroundColor: colors.cardAlt }}>
-            {pool.map((entry) => (
-              <PoolRow key={entry.activity.id} entry={entry} onPick={() => pickCardio(entry.activity)} onMark={() => markCardio(entry.activity)} />
-            ))}
-            {/* What is not among the user's activities: the cardio catalog (1.8.0). */}
+            {/* What is not among the user's activities: the cardio catalog (1.8.0). First (1.8.2): at
+                the end of a long list, half cut, nobody took it for where the other sports are. */}
             <ListRow
               onPress={openCatalog}
               left={
                 <View style={styles.cardioLeft}>
                   <View style={styles.noCircle} />
-                  <Icon name="format-list-bulleted" size={22} color={colors.muted} />
+                  <Icon name="magnify" size={22} color={colors.muted} />
                 </View>
               }
               title="Otra actividad"
-              subtitle="Del catálogo de cardio"
+              subtitle="Búscala: pádel, nadar, yoga…"
             />
+            {pool.map((entry) => (
+              <PoolRow key={entry.activity.id} entry={entry} onPick={() => pickCardio(entry.activity)} onMark={() => markCardio(entry.activity)} />
+            ))}
           </ListGroup>
         </ScrollView>
       </Sheet>

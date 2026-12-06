@@ -378,7 +378,7 @@ export default function SummaryScreen() {
 
       <Sheet
         visible={sheet !== null}
-        title={sheet ? `${sheet.set.isWarmup ? 'Aproximación' : 'Serie'} ${sheet.set.setIndex}` : ''}
+        title={sheet ? `${sheet.set.isWarmup ? 'Aproximación' : 'Serie'} ${sheet.set.setIndex} · ${sheet.slot.exerciseName}` : ''}
         onClose={() => setSheet(null)}
         action={
           sheet ? (
@@ -428,7 +428,7 @@ export default function SummaryScreen() {
             const newWeight = isBodyweight(slot) && sheetKg === 0 ? null : sheetKg;
             if (newWeight !== set.weightKg) await updateSetWeight(db, set.id, newWeight);
             afterEdit();
-            showSnackbar('Serie corregida');
+            showSnackbar(`Guardado: ${sheetReps} ${sheetReps === 1 ? 'repetición' : 'repeticiones'}`);
           }}
         />
       </Sheet>

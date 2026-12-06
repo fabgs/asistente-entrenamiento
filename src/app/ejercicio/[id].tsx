@@ -197,8 +197,17 @@ function ExerciseForm({
       if (saved === false) return;
       leave();
       // Picked for a routine: straight into its settings, leaving the picker behind.
-      if (typeof saved === 'number') router.replace(`/slot/${saved}`);
-      showSnackbar(typeof saved === 'number' ? 'Ejercicio creado y añadido a la rutina' : isNew ? 'Ejercicio creado' : 'Ejercicio guardado');
+      if (typeof saved === 'number') {
+        router.replace(`/slot/${saved}?recien=1`);
+        showSnackbar('Ejercicio creado y añadido a la rutina');
+      } else if (isNew) {
+        // Where it went (1.8.2): back in Rutinas, three of five testers looked for it without finding it.
+        const created = fields.name;
+        showSnackbar(`«${created}» ya está en el catálogo`, {
+          label: 'Ver',
+          onPress: () => router.push({ pathname: '/ejercicios', params: { buscar: created } }),
+        });
+      } else showSnackbar('Ejercicio guardado');
     } finally {
       setSaving(false);
     }
@@ -275,6 +284,11 @@ function ExerciseForm({
         <View style={styles.field}>
           <AppText variant="label">Tipo</AppText>
           <Segmented options={TYPES} value={type} onChange={setType} />
+          <AppText variant="caption">
+            {type === 'external'
+              ? 'Con peso que se pone: barra, mancuernas, máquina o polea.'
+              : 'Con tu propio peso (flexiones, dominadas); se le puede añadir lastre.'}
+          </AppText>
         </View>
         <TextField label="Material" value={equipment} onChangeText={setEquipment} placeholder="Barra, mancuernas…" />
       </View>
@@ -283,6 +297,11 @@ function ExerciseForm({
         <MuscleRow title="Músculos principales" muscles={muscles.primary} onPress={() => setPicking('primary')} />
         <MuscleRow title="Músculos secundarios" muscles={muscles.secondary} onPress={() => setPicking('secondary')} />
       </ListGroup>
+      {muscles.primary.length === 0 ? (
+        <AppText variant="caption" style={styles.underGroup}>
+          Sin un músculo principal, sus series no cuentan en «Series por músculo».
+        </AppText>
+      ) : null}
 
       <ListGroup>
         {type === 'external' ? (
@@ -354,4 +373,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   fields: { gap: spacing.lg },
   field: { gap: 6 },
+  // Under its group, as its foot: closer than the gap between the blocks of the screen.
+  underGroup: { marginTop: -spacing.sm, paddingHorizontal: spacing.lg },
 });

@@ -380,7 +380,18 @@ export function MealTickHeader({ label, kcal, done, onToggle }: { label: string;
 }
 
 /** Grams of a food with what they come to; `note` says where they count (the plan, or only today). */
-export function GramsEditor({ item, note, onSave }: { item: FoodPer100g & { grams: number }; note?: string; onSave: (grams: number) => void }) {
+export function GramsEditor({
+  item,
+  note,
+  saveLabel = 'Guardar',
+  onSave,
+}: {
+  item: FoodPer100g & { grams: number };
+  note?: string;
+  /** When saving does something else too («Guardar y marcar como comido»). */
+  saveLabel?: string;
+  onSave: (grams: number) => void;
+}) {
   const [grams, setGrams] = useState(item.grams);
   const m = macrosFor(item, grams);
   const g = (value: number) => `${formatNumber(value, 1)}${NBSP}g`;
@@ -392,7 +403,7 @@ export function GramsEditor({ item, note, onSave }: { item: FoodPer100g & { gram
         {NBSP}kcal · Proteína {g(m.protein)} · Grasa {g(m.fat)} · Hidratos {g(m.carbs)}
       </AppText>
       {note ? <AppText variant="caption">{note}</AppText> : null}
-      <Button size="lg" title="Guardar" disabled={grams <= 0} onPress={() => onSave(grams)} />
+      <Button size="lg" title={saveLabel} disabled={grams <= 0} onPress={() => onSave(grams)} />
     </>
   );
 }

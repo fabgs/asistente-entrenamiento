@@ -73,3 +73,24 @@ Hechas o con versión (revisado el 2026-11-30): el registro de lo comido (marcar
 10. **Detalles** (una o dos pruebas cada uno): al archivar una actividad de cardio con el teclado abierto, el aviso con «Deshacer» queda tapado y la pantalla dice «Ninguna actividad coincide»; la X del buscador pide dos toques; en Historial nadie usó el calendario para ir a un día y la lista de ejercicios no tiene buscador; un alimento añadido fuera del plan lleva un «+» verde que no dice si está apuntado; las calorías de un alimento nuevo se calculan y no se pueden escribir; reordenar ejercicios es a base de flechas; «Seguir una ruta» ofrece «Caminar libre» también al correr.
 
 **Lo que funcionó sin tropiezos**: marcar una comida (2 acciones), ver el último entreno de un músculo y qué se entrenó un día (2–3), encontrar la copia de seguridad (4), cambiar el descanso de un ejercicio (5), quitar un alimento del plan (5), empezar la rutina de otro día y hacer una serie (5), el lápiz para corregir la serie recién hecha.
+
+**Segunda tanda** (2026-12-06, sobre la 1.8.1; PLAN.md fase 41): 95 pruebas, 19 tareas con cinco perfiles. **91 conseguidas**, un abandono (la fecha de nacimiento con ruedas) y tres en que el perfil hizo lo contrario de lo pedido. Lo de la primera tanda sale ya a la primera (la compra en 2 acciones, corregir una serie en 7, empezar por otro ejercicio en 5). Lo nuevo que salió, y que el usuario aprobó entero para la **1.8.2** («Me parecen bien todas las propuestas, no hay nada que cambie drásticamente mi uso»), entre paréntesis cuántos perfiles de cinco:
+
+1. **La fecha de nacimiento con ruedas** (5): de 10 a 25 acciones y el único abandono; dos se pasaron de día y dos cerraron el diálogo con un gesto. Y el perfil: «Perder 400 kcal» sin haberlo elegido (3), un formulario único (3), la tarjeta «Completa tu perfil» que no hace nada. → La fecha se escribe, la tarjeta pregunta lo que falta y se parte de «Mantener».
+2. **Un ejercicio suelto no se puede terminar a la vista** (5): salieron con Atrás, por casualidad; «Te queda 1 ejercicio» cuando era una serie (2); bajar las series daba «Serie extra» (1). → «Terminar» en la serie, el descanso y el ⋮.
+3. **No se ve que un número se teclea** (5 en el peso y en los gramos; 4 de 5 no lo descubrieron en la duración de un cardio y subieron de 5 en 5). → La raya de un campo bajo el valor y atajos de duración.
+4. **«Desde hoy» marcado al cambiar el peso en un entreno** (5), y la hoja que se mueve al cambiar de pestaña (3). → «Solo hoy» de partida.
+5. **«Cambiar» no parece un botón** (4) y, elegido el ejercicio, vuelve al calentamiento (4). → Una píldora, y elegir empieza.
+6. **«Añadir ejercicio» al final del editor de una rutina** (5) y **seis toques de flecha** para subir un ejercicio al principio (4). → «Añadir» arriba y «al principio».
+7. **El punto bajo el día de hoy** se toma por el día elegido (4). → La palabra «hoy».
+8. **Recién añadido, ¿ya está?** El ejercicio de una rutina (4) y la actividad de cardio, que se abría como «Editar actividad» con «Guardar» apagado. → Lo dicen, y «Listo».
+9. **El progreso de un ejercicio**, en el ⋮ o dos pantallas abajo (4). → Arriba.
+10. **Pádel no está en la hoja de «Hacer otro cardio»** y «Otra actividad» queda al final (5); «Añadir cardio» se toma por apuntar uno hecho (3); la pista de archivar, bajo 39 filas (4). → «Otra actividad» la primera, «Planificar el cardio de la semana», la pista arriba.
+11. **«Crear una rutina» de Hoy lleva a Rutinas vacía**, a pulsar otro botón (4); el ejemplo del nombre parece un valor (3). → Se crea allí mismo; «Por ejemplo: Piernas».
+12. **Buscar «brazos»** da crunch y jalones (1), y «nat» no encuentra «Nadar» (1). → Los grupos y los sinónimos a medias.
+13. **«0 de 10» en Series por músculo** (5): ¿diez es el plan o un objetivo? → «0 hechas · plan 10».
+14. **Iconos y botones sin su palabra**: el carrito (5), el lápiz de una rutina (2), «Guardar» que también marca como comido (2), el ejercicio creado que no se ve en la lista (3), «Carga externa · Peso corporal» sin explicar (4), «Objetivo» de un cardio con un ejemplo que parece un valor (4), la serie corregida que no dice si se guardó (3).
+
+**Fallos de verdad** de esa tanda, arreglados en la 1.8.2: la X del buscador con dos toques tras archivar (4; la fila desaparecía con el dedo encima), «Monta tu semana» junto a «Todo hecho por hoy», y una actividad creada desde «Hacer otro cardio» que no se hacía.
+
+**Se queda fuera, por ahora**: preguntar series y repeticiones al empezar un ejercicio suelto (3 lo pidieron; 3 × 8 de partida); decir de cuánto en cuánto baja el «−» del peso (2 se pasaron); un índice por grupos en «Series por músculo» (hay que bajar hasta Piernas); «Peso corporal» al fondo de Perfil; el teclado que tapa el formulario de un ejercicio nuevo (4); la tira de la semana de Rutinas, que no dice que se toca (2); y, al 130 %, los datos cortados en la cabecera de un entreno pasado y «Mayor volu…» en Récords.

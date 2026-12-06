@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
@@ -8,6 +7,7 @@ import { Sheet } from '@/components/Sheet';
 import {
   AppText,
   Button,
+  Chip,
   EmptyState,
   HeaderButton,
   ListGroup,
@@ -28,7 +28,7 @@ import {
   searchCardioCatalog,
   type CardioPreset,
 } from '@/domain/cardioCatalog';
-import { ISO_WEEKDAYS, NO_DAY_PARAM } from '@/domain/schedule';
+import { ISO_WEEKDAYS, NO_DAY_PARAM, WEEKDAY_NAMES } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
 import { emitDataChanged, queueWrite, reschedule, useOnDataChanged } from '@/hooks/editing';
 import { doCardioInToday } from '@/hooks/todayCardio';
@@ -71,8 +71,11 @@ export default function CardioCatalogScreen() {
   }
 
   // The form replaces this screen: after «Añadir», back is the week (or Hoy), not the catalog.
+  // From «Hacer otro cardio», the form does the new one in Hoy once added (`hoy`).
   const create = (name?: string) =>
-    router.replace(`/cardio/actividad/nueva?dia=${weekday ?? NO_DAY_PARAM}${name ? `&nombre=${encodeURIComponent(name)}` : ''}` as Href);
+    router.replace(
+      `/cardio/actividad/nueva?dia=${weekday ?? NO_DAY_PARAM}${forToday ? '&hoy=1' : ''}${name ? `&nombre=${encodeURIComponent(name)}` : ''}` as Href,
+    );
 
   /** In Hoy: the activity «sin día» of that name (added if there is none) is started, or ticked with `already`. */
   const doToday = (preset: CardioPreset, already: { value: string | null } | null) =>
@@ -105,7 +108,10 @@ export default function CardioCatalogScreen() {
       }
       const id = await queueWrite(() => addCardio(db, weekday, presetFields(preset)));
       reschedule(db);
-      router.replace(`/cardio/actividad/${id}` as Href);
+      // Said here (1.8.2): its form opened as «Editar actividad» with «Guardar» off, and nobody knew
+      // whether it had been added.
+      showSnackbar(`«${preset.name}», ${weekday === null ? 'añadida sin día' : `añadida al ${WEEKDAY_NAMES[weekday].toLowerCase()}`}`);
+      router.replace(`/cardio/actividad/${id}?recien=1` as Href);
     });
 
   // Undone from the Snackbar, so it needs no confirmation (D29).
@@ -140,6 +146,12 @@ export default function CardioCatalogScreen() {
       {archivedOnly && data.hidden.length === 0 ? null : (
         <SearchField value={query} onChangeText={setQuery} placeholder="Buscar actividad" />
       )}
+      {/* Above the list (1.8.2): under its 39 rows nobody saw it. */}
+      {!archivedOnly && visible.length > 0 ? (
+        <AppText variant="caption" style={styles.hint}>
+          Mantén pulsada una actividad que no hagas para archivarla.
+        </AppText>
+      ) : null}
       {visible.length === 0 ? (
         archivedOnly ? (
           <EmptyState icon={wanted ? 'magnify' : 'archive-outline'} title={wanted ? 'Ninguna actividad coincide' : 'No hay actividades archivadas'} />
@@ -185,25 +197,19 @@ export default function CardioCatalogScreen() {
                 chevron={false}
                 right={archivedOnly ? 'Recuperar' : undefined}
                 onPress={archivedOnly ? setHidden(preset, false) : pick(preset)}
-                onLongPress={
-                  archivedOnly
-                    ? undefined
-                    : () => {
-                        Haptics.selectionAsync();
-                        setHidden(preset, true)();
-                      }
-                }
+                onLongPress={archivedOnly ? undefined : setHidden(preset, true)}
               />
             ))}
           </ListGroup>
-          {archivedOnly ? null : (
-            <AppText variant="caption" style={styles.hint}>
-              Mantén pulsada una actividad que no hagas para archivarla.
-            </AppText>
-          )}
         </>
       )}
       <Sheet visible={done !== null} title={done?.name ?? ''} onClose={() => setDone(null)}>
+        {/* The usual ones at a tap (1.8.2): an hour and a half was eighteen taps of «+», and nobody found that the figure can be typed. */}
+        <View style={styles.quick}>
+          {DONE_MINUTES.map((m) => (
+            <Chip key={m} label={formatDoneMinutes(m)} selected={minutes === m} onPress={() => setMinutes(m)} />
+          ))}
+        </View>
         <NumberRow
           label="Duración"
           value={minutes}
@@ -213,7 +219,7 @@ export default function CardioCatalogScreen() {
           max={600}
           format={(m) => (m > 0 ? formatDoneMinutes(m) : 'Sin apuntar')}
         />
-        <AppText variant="caption">Queda hecha hoy, sin grabarla. La duración, en minutos, es opcional.</AppText>
+        <AppText variant="caption">Queda hecha hoy, sin grabarla. La duración es opcional: toca la cifra para escribir los minutos.</AppText>
         <Button
           size="lg"
           icon="check"
@@ -241,7 +247,11 @@ export default function CardioCatalogScreen() {
   );
 }
 
+/** The durations offered at a tap in «Ya lo he hecho». */
+const DONE_MINUTES = [30, 60, 90];
+
 const styles = StyleSheet.create({
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   emptyAction: { alignSelf: 'stretch', marginTop: spacing.sm },
   hint: { paddingHorizontal: spacing.lg },
 });

@@ -28,7 +28,11 @@ describe('profile and daily targets', () => {
     await updateProfile(db, { birthDate: '2002-06-25', heightCm: 184 });
     expect(await loadNutritionTargets(db, TODAY)).toBeNull();
     await logWeight(db, TODAY, 84);
+    // A new install keeps the weight («Mantener», 1.8.2): the target is what is spent.
+    expect((await getProfile(db)).deficitKcal).toBe(0);
+    expect((await loadNutritionTargets(db, TODAY))!.targetKcal).toBeCloseTo(2812.5);
     // PLAN.md §4: 84 kg, 184 cm, 24 years, male, 1.5, deficit 400.
+    await updateProfile(db, { deficitKcal: 400 });
     expect((await loadNutritionTargets(db, TODAY))!.targetKcal).toBeCloseTo(2412.5);
   });
 

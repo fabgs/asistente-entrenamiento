@@ -11,6 +11,7 @@ import {
   constancy,
   contributionsTo,
   formatConstancy,
+  formatSetsDoneAndPlan,
   formatSetsOfPlan,
   MUSCLE_GROUPS,
   MUSCLE_INFO,
@@ -105,7 +106,7 @@ function Legend() {
   );
 }
 
-/** A muscle: its name, «6 de 11» (with ✓ once the plan is done) and the bar. Opens what adds to it. */
+/** A muscle: its name, «6 hechas · plan 11» (with ✓ once the plan is done) and the bar. Opens what adds to it. */
 function MuscleRow({ week, onPress }: { week: MuscleWeek; onPress: () => void }) {
   const { muscle, done, planned } = week;
   const complete = planned > 0 && done >= planned;
@@ -121,7 +122,7 @@ function MuscleRow({ week, onPress }: { week: MuscleWeek; onPress: () => void })
           {muscleLabel(muscle)}
         </AppText>
         <AppText variant="rowValue" tabular>
-          {formatSetsOfPlan(done, planned)}
+          {formatSetsDoneAndPlan(done, planned)}
         </AppText>
         {complete ? <Icon name="check-circle" size={18} color={colors.primary} /> : null}
       </View>

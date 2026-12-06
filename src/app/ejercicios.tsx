@@ -20,12 +20,18 @@ import { spacing } from '@/theme';
  * with `archivados`, the archived ones, which open their editor to look at them or bring them back.
  */
 export default function ExercisesScreen() {
-  const { pickFor, sinMusculos, archivados } = useLocalSearchParams<{ pickFor?: string; sinMusculos?: string; archivados?: string }>();
+  const { pickFor, sinMusculos, archivados, buscar } = useLocalSearchParams<{
+    pickFor?: string;
+    sinMusculos?: string;
+    archivados?: string;
+    /** What to open the list searching for: the exercise just created («Ver», 1.8.2). */
+    buscar?: string;
+  }>();
   const routineId = pickFor ? Number(pickFor) : null;
   const onlyIds = sinMusculos ? sinMusculos.split(',').map(Number) : null;
   const archivedOnly = archivados === '1';
   const db = useDb();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(buscar ?? '');
   const [adding, setAdding] = useState(false);
   const { data } = useLoader(async (db) => {
     const archived = await listArchivedExercises(db);
@@ -73,8 +79,8 @@ export default function ExercisesScreen() {
     try {
       const slotId = await queueWrite(() => addSlot(db, routineId, exercise));
       reschedule(db);
-      router.replace(`/slot/${slotId}`);
-      showSnackbar(`«${exercise.name}», en la rutina`);
+      router.replace(`/slot/${slotId}?recien=1`);
+      showSnackbar(`«${exercise.name}», añadido a la rutina`);
     } finally {
       setAdding(false);
     }

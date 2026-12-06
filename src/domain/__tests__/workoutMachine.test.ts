@@ -1,6 +1,7 @@
 import { looseSlotIds as loose, nextPendingSlot, nextStep, setsDone, slotToOpen,
   extraSlotIds,
   parseWeightToday,
+  unfinishedText,
   withWeightToday,
 } from '../workoutMachine';
 
@@ -133,5 +134,30 @@ describe('«Hacer otra cosa» (1.6.0)', () => {
     expect(extraSlotIds([1, 2, 3], sets, 5)).toEqual([9, 5]);
     expect(extraSlotIds([1, 2, 3], sets, 2)).toEqual([9]);
     expect(extraSlotIds([1, 2, 3], [], null)).toEqual([]);
+  });
+});
+
+describe('unfinishedText (1.8.2)', () => {
+  const plan = [
+    { slotId: 1, sets: 3, name: 'Flexiones' },
+    { slotId: 2, sets: 2, name: 'Curl' },
+  ];
+
+  it('says nothing when everything is done', () => {
+    expect(unfinishedText(plan, done(1, 1, 1, 2, 2))).toBeNull();
+    expect(unfinishedText([], [])).toBeNull();
+  });
+
+  it('counts the sets of the only exercise left half done', () => {
+    expect(unfinishedText([plan[0]], done(1, 1))).toBe('Te queda 1 serie de «Flexiones».');
+    expect(unfinishedText([plan[0]], done(1))).toBe('Te quedan 2 series de «Flexiones».');
+    expect(unfinishedText(plan, done(1, 2, 2))).toBe('Te quedan 2 series de «Flexiones».');
+  });
+
+  it('counts exercises otherwise, and warm-ups are not sets done', () => {
+    expect(unfinishedText(plan, done(1, 1, 1))).toBe('Te queda 1 ejercicio sin hacer.');
+    expect(unfinishedText(plan, [])).toBe('Te quedan 2 ejercicios sin hacer.');
+    expect(unfinishedText(plan, done(1, 2))).toBe('Te quedan 2 ejercicios sin terminar.');
+    expect(unfinishedText([plan[1]], [{ slotId: 2, isWarmup: true }])).toBe('Te queda 1 ejercicio sin hacer.');
   });
 });

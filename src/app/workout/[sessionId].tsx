@@ -16,6 +16,7 @@ import {
   EmptyState,
   ExerciseIcon,
   HeaderActions,
+  HeaderTextButton,
   Icon,
   IconButton,
   ListGroup,
@@ -30,6 +31,7 @@ import {
   Stepper,
   Tag,
   Value,
+  ActionHint,
 } from '@/components/ui';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
 import { getRoutine, isBodyweight, type Slot } from '@/db/repositories/routines';
@@ -81,7 +83,7 @@ import {
 import type { ExerciseMuscles } from '@/domain/muscles';
 import type { RepTarget } from '@/domain/types';
 import { warmupProposal, type WarmupSet } from '@/domain/warmup';
-import { nextPendingSlot, nextStep, setsDone, type NextStep } from '@/domain/workoutMachine';
+import { nextPendingSlot, nextStep, setsDone, unfinishedText, type NextStep } from '@/domain/workoutMachine';
 import { useDb, useLoader, useNow } from '@/hooks/data';
 import { maybeAutoBackup } from '@/services/backup';
 import { ANDROID_ALARM_SETTINGS, openOverlaySettings } from '@/services/notifications';
@@ -222,14 +224,17 @@ export default function WorkoutScreen() {
   };
 
   const confirmFinish = () => {
-    const left = slots.filter((s) => !skipped.includes(s.id) && setsDone(s.id, sets) < s.sets).length;
-    if (left === 0) {
+    const left = unfinishedText(
+      slots.filter((s) => !skipped.includes(s.id)).map((s) => ({ slotId: s.id, sets: s.sets, name: s.exerciseName })),
+      sets,
+    );
+    if (left === null) {
       finish();
       return;
     }
     showDialog(
       '¿Terminar ya?',
-      `Te ${left === 1 ? 'queda 1 ejercicio' : `quedan ${left} ejercicios`} sin hacer. Las series hechas se guardan igual.`,
+      `${left} Las series hechas se guardan igual.`,
       [
         { text: 'Terminar', onPress: finish },
         { text: 'Seguir entrenando', style: 'cancel' },
@@ -257,8 +262,12 @@ export default function WorkoutScreen() {
     const unskipped = skipped.filter((s) => s !== slotId);
     const slot = slots.find((s) => s.id === slotId)!;
     if (warming) {
-      // As with the rest: the chosen exercise comes next, and «Empezar» ends the warm-up.
-      await update({ currentSlotId: slotId, skippedSlotIds: unskipped });
+      // Choosing one starts it (1.8.2): back in the warm-up with it as «Siguiente», four of five
+      // testers did not see why «Empezar» had to be tapped again. The bar of the list goes back to
+      // the warm-up without choosing.
+      await updateSessionState(db, id, { skippedSlotIds: unskipped });
+      await endWarmup(db, id, slotId);
+      await reload();
       return;
     }
     if (session.restEndsAt && !restIsOver(session.restEndsAt)) {
@@ -404,7 +413,17 @@ export default function WorkoutScreen() {
     const lastSet = sets.filter((s) => !s.isWarmup).reduce<SetLog | null>((a, b) => (a && a.completedAt > b.completedAt ? a : b), null);
     return (
       <>
-        <Stack.Screen options={{ title, headerRight: undefined }} />
+        {/* A loose exercise (1.8.2) is left from the header: with sets still planned, the five testers
+            only found Back. Under the card it fell below the fold. */}
+        <Stack.Screen
+          options={{
+            title,
+            headerRight:
+              loose && restNext.kind !== 'finished'
+                ? () => <HeaderTextButton icon="flag-checkered" title="Terminar" label="Terminar entreno" onPress={confirmFinish} />
+                : undefined,
+          }}
+        />
         <RestView
           endsAt={session.restEndsAt}
           totalSeconds={restSecondsOf(restSlot, settings.restSecondsDefault)}
@@ -448,6 +467,9 @@ export default function WorkoutScreen() {
         title={title}
         slot={current}
         onBrowse={loose ? undefined : () => update({ currentSlotId: null })}
+        onList={() => update({ currentSlotId: null })}
+        onFinish={sets.some((s) => !s.isWarmup) ? confirmFinish : undefined}
+        finishInSight={loose}
         slotSets={slotSets}
         warmups={warmups}
         lastWarmups={data.warmupsBySlot.get(current.id) ?? []}
@@ -805,15 +827,14 @@ function WarmupView({
               <View style={{ gap: 2 }}>
                 <View style={styles.nextHead}>
                   <AppText variant="label">Siguiente</AppText>
-                  <AppText variant="label" style={{ color: colors.primary }}>
-                    Cambiar
-                  </AppText>
+                  <ActionHint icon="swap-vertical" label="Cambiar" />
                 </View>
                 <AppText variant="rowTitle" numberOfLines={2}>
                   {nextSlot.exerciseName}
                 </AppText>
               </View>
             }
+            chevron={false}
             subtitle={`${nextSlotDone === 0 ? 'Primera serie' : `Serie ${nextSlotDone + 1} de ${nextSlot.sets}`} · ${formatLoad(
               nextSlot.weightKg,
               isBodyweight(nextSlot),
@@ -895,6 +916,9 @@ function SetView({
   onSkip,
   canSkip,
   onBrowse,
+  onList,
+  onFinish,
+  finishInSight,
   weightNote,
 }: {
   title: string;
@@ -917,6 +941,12 @@ function SetView({
   canSkip: boolean;
   /** To the list of exercises (what Back does), where there is one worth seeing: a routine. */
   onBrowse?: () => void;
+  /** To the list in any workout, when the exercise turns out to be done (its sets were lowered). */
+  onList: () => void;
+  /** «Terminar entreno», once there is a set to keep: in the ⋮ and, with `finishInSight`, on the screen. */
+  onFinish?: () => void;
+  /** A loose exercise (1.8.2): it has no list button, and the five testers only found the way out with Back. */
+  finishInSight: boolean;
   /** Where else the new weight applies: «también para las próximas sesiones» or the routine it belongs to. */
   weightNote: string;
 }) {
@@ -934,7 +964,14 @@ function SetView({
   const [sheetKg, setSheetKg] = useState(0);
   const [saving, setSaving] = useState(false);
   const [appliedChange, setAppliedChange] = useState<WeightChange | null>(null);
-  const [weightMode, setWeightMode] = useState<WeightMode>('from');
+  const [weightMode, setWeightMode] = useState<WeightMode>('today');
+  // Its sets lowered to what is already done (⋮ → «Editar series y peso»): the exercise is done,
+  // not on a «Serie extra» nobody asked for (1.8.2). An extra set asked for starts as one.
+  const [startedExtra] = useState(extra);
+  const doneByEdit = extra && !startedExtra;
+  useEffect(() => {
+    if (doneByEdit) onList();
+  }, [doneByEdit, onList]);
   // Decided once per set (it remounts after each one): the wide action only before the first set
   // and for a pending suggestion; otherwise the quiet line.
   const [prominent] = useState(() => done === 0 && change?.status === 'pending');
@@ -972,7 +1009,9 @@ function SetView({
   };
   const openWeight = () => {
     setSheetKg(slot.weightKg ?? 0);
-    setWeightMode(slot.todayOnly ? 'today' : 'from');
+    // «Solo hoy» first (1.8.2): in the middle of a workout that is what a change usually is, and
+    // «Desde hoy» by default changed the routine without meaning to.
+    setWeightMode('today');
     setSheet({ kind: 'weight' });
   };
 
@@ -1000,6 +1039,7 @@ function SetView({
         icon: 'pencil-outline',
         onPress: () => router.push(`/slot/${slot.id}`),
       },
+      ...(onFinish ? [{ text: 'Terminar entreno', icon: 'flag-checkered' as const, onPress: onFinish }] : []),
     ]);
 
   const footer = (
@@ -1038,6 +1078,10 @@ function SetView({
               // The text button keeps its 44 dp touch box; the negative margin keeps the line at 20 dp.
               <View style={styles.inlineAction}>
                 <Button kind="text" icon="plus" title="Aproximación" accessibilityLabel="Añadir aproximación" onPress={() => openWarmup(null)} />
+              </View>
+            ) : finishInSight && onFinish ? (
+              <View style={styles.inlineAction}>
+                <Button kind="text" icon="flag-checkered" title="Terminar" accessibilityLabel="Terminar entreno" onPress={onFinish} />
               </View>
             ) : null}
           </Row>
@@ -1085,7 +1129,7 @@ function SetView({
                   <Value value={formatNumber(slot.weightKg ?? 0)} unit="kg" size="numberL" style={{ flex: 1 }} />
                 )}
                 {slot.todayOnly ? <Tag label="Solo hoy" /> : null}
-                <Icon name="pencil-outline" size={20} color={colors.muted} />
+                <ActionHint icon="pencil-outline" label="Cambiar" />
               </View>
             </Pressable>
             {shown ? (
@@ -1186,7 +1230,8 @@ function SetView({
       <Sheet visible={sheet?.kind === 'weight'} title={bodyweight ? 'Cambiar lastre' : 'Cambiar peso'} onClose={() => setSheet(null)}>
         <Segmented options={WEIGHT_MODES} value={weightMode} onChange={setWeightMode} />
         <Stepper big decimal value={sheetKg} onChange={setSheetKg} step={increment} format={loadText} />
-        <AppText variant="caption">
+        {/* Room for the longer of the two texts: switching between them moved «−» and «+» under the finger. */}
+        <AppText variant="caption" style={{ minHeight: type.caption.lineHeight * 3 }}>
           {(() => {
             if (weightMode === 'today') {
               const today = `Solo en este entreno: la próxima vez, otra vez ${loadText(ownKg ?? 0)}, y de hoy no saldrá sugerencia.`;
@@ -1218,8 +1263,8 @@ function SetView({
 /** «Cambiar peso» (1.6.0): the slot's weight from now on, or only for this workout. */
 type WeightMode = 'from' | 'today';
 const WEIGHT_MODES: { value: WeightMode; label: string }[] = [
-  { value: 'from', label: 'Desde hoy' },
   { value: 'today', label: 'Solo hoy' },
+  { value: 'from', label: 'Desde hoy' },
 ];
 
 /** A label over its value in the set card; one TalkBack stop. */
@@ -1494,15 +1539,14 @@ function RestView({
               <View style={{ gap: 2 }}>
                 <View style={styles.nextHead}>
                   <AppText variant="label">Siguiente</AppText>
-                  <AppText variant="label" style={{ color: colors.primary }}>
-                    Cambiar
-                  </AppText>
+                  <ActionHint icon="swap-vertical" label="Cambiar" />
                 </View>
                 <AppText variant="rowTitle" numberOfLines={2}>
                   {nextSlot.exerciseName}
                 </AppText>
               </View>
             }
+            chevron={false}
             subtitle={`${nextSetLabel} · ${formatLoad(
               nextSlot.weightKg,
               isBodyweight(nextSlot),

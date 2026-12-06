@@ -50,6 +50,7 @@ import { ISO_WEEKDAYS, NO_DAY_PARAM, WEEKDAY_NAMES } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
 import { useDb, useLoader } from '@/hooks/data';
 import { emitDataChanged, queueWrite, reschedule, useSaveGuard } from '@/hooks/editing';
+import { doCardioInToday } from '@/hooks/todayCardio';
 import { spacing } from '@/theme';
 
 const TRACKING: { value: CardioTracking; label: string }[] = [
@@ -79,7 +80,7 @@ const PLAN_KINDS: { value: PlanKind; label: string }[] = [
  * catalog (1.8.0), for an activity that is not in it; `nombre` is what was searched there.
  */
 export default function ActivityScreen() {
-  const { id, dia, nombre } = useLocalSearchParams<{ id: string; dia?: string; nombre?: string }>();
+  const { id, dia, nombre, hoy, recien } = useLocalSearchParams<{ id: string; dia?: string; nombre?: string; hoy?: string; recien?: string }>();
   const isNew = id === 'nueva';
   const { data } = useLoader(async (db) => ({ activity: isNew ? null : await getCardio(db, Number(id)) }));
 
@@ -100,7 +101,16 @@ export default function ActivityScreen() {
   }
   // Null is «sin día»: its own, not a day left out (a new one without `dia` goes to Monday, as before).
   const weekday = data.activity ? data.activity.weekday : dia === NO_DAY_PARAM ? null : (ISO_WEEKDAYS.find((d) => String(d) === dia) ?? 1);
-  return <ActivityForm key={id} activity={data.activity} weekday={weekday} initialName={isNew ? (nombre ?? '') : ''} />;
+  return (
+    <ActivityForm
+      key={id}
+      activity={data.activity}
+      weekday={weekday}
+      initialName={isNew ? (nombre ?? '') : ''}
+      forToday={isNew && hoy === '1'}
+      justAdded={recien === '1'}
+    />
+  );
 }
 
 /** Metres of the straight as typed: a whole number in range, null when empty, NaN when it is neither. */
@@ -115,10 +125,16 @@ function ActivityForm({
   activity,
   weekday,
   initialName,
+  forToday,
+  justAdded,
 }: {
   activity: CardioActivity | null;
   weekday: IsoWeekday | null;
   initialName: string;
+  /** A new one made from «Hacer otro cardio» (1.8.2): once added, Hoy does it, as one picked in the catalog. */
+  forToday: boolean;
+  /** Just added from the catalog: it says so, since the form is that of an activity that already exists. */
+  justAdded: boolean;
 }) {
   const db = useDb();
   const [name, setName] = useState(activity?.name ?? initialName);
@@ -160,11 +176,14 @@ function ActivityForm({
       setStraightError(true);
       return false;
     }
-    await queueWrite(async () => {
+    const added = await queueWrite(async () => {
       if (activity) await updateCardio(db, activity.id, fields);
-      else await addCardio(db, weekday, fields);
+      else return addCardio(db, weekday, fields);
+      return null;
     });
     reschedule(db);
+    // One that is only ticked is ticked; the others start, which is what «Hacer» says.
+    if (added !== null && forToday) doCardioInToday(added, fields.tracking === 'check' ? { value: null } : null);
     return true;
   };
   const leave = useSaveGuard(dirty, save);
@@ -200,11 +219,12 @@ function ActivityForm({
     <Screen
       footer={
         <BottomBar>
+          {/* Never greyed out with nothing to save (1.8.2), as the exercise of a routine: «Listo» leaves. */}
           <Button
             size="lg"
-            title={activity ? 'Guardar' : 'Añadir'}
-            disabled={!canSave || saving}
-            onPress={submit}
+            title={activity ? (dirty ? 'Guardar' : 'Listo') : forToday ? (tracking === 'check' ? 'Añadir y marcar hecha' : 'Añadir y empezar') : 'Añadir'}
+            disabled={(!canSave && !(activity && !dirty)) || saving}
+            onPress={activity && !dirty ? leave : submit}
             style={styles.flex}
           />
         </BottomBar>
@@ -227,7 +247,13 @@ function ActivityForm({
             : undefined,
         }}
       />
-      <AppText variant="secondary">{weekday === null ? 'Cardio sin día' : `Cardio del ${WEEKDAY_NAMES[weekday].toLowerCase()}`}</AppText>
+      <AppText variant="secondary">
+        {justAdded
+          ? `Ya está ${weekday === null ? 'añadida, sin día' : `en el ${WEEKDAY_NAMES[weekday].toLowerCase()}`}. Si quieres, ponle un objetivo.`
+          : weekday === null
+            ? 'Cardio sin día'
+            : `Cardio del ${WEEKDAY_NAMES[weekday].toLowerCase()}`}
+      </AppText>
 
       <View style={styles.fields}>
         <TextField
@@ -240,7 +266,13 @@ function ActivityForm({
           placeholder="Caminar"
           error={error ?? undefined}
         />
-        <TextField label="Objetivo" value={target} onChangeText={setTarget} placeholder="5 km, 30 min…" />
+        <TextField
+          label="Objetivo"
+          value={target}
+          onChangeText={setTarget}
+          placeholder="Por ejemplo: 30 min"
+          help="Si quieres: lo que haces cada vez, un tiempo o una distancia."
+        />
         {/* With the timer or the sprints, the plan says the intensity. */}
         {tracking !== 'timer' && tracking !== 'sprint' ? (
           <TextField label="Intensidad" value={intensity} onChangeText={setIntensity} placeholder="Baja, media o alta" />

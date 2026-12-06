@@ -30,6 +30,7 @@ import {
   getRoutine,
   listSlots,
   moveSlot,
+  moveSlotToTop,
   renameRoutine,
   setRoutineWarmup,
   setRoutineWeekdays,
@@ -132,11 +133,12 @@ export default function RoutineEditorScreen() {
     reload();
   };
 
-  const move = async (slot: Slot, delta: -1 | 1) => {
-    await queueWrite(() => moveSlot(db, slot.id, delta));
+  const move = async (slot: Slot, delta: -1 | 1 | 'top') => {
+    await queueWrite(() => (delta === 'top' ? moveSlotToTop(db, slot.id) : moveSlot(db, slot.id, delta)));
     reschedule(db);
     reload();
   };
+  const addExercise = () => router.push({ pathname: '/ejercicios', params: { pickFor: String(routineId) } });
 
   return (
     <Screen>
@@ -149,7 +151,7 @@ export default function RoutineEditorScreen() {
       <Section label="Días">
         <DayPicker value={days} onChange={setDays} />
         {days.length === 0 ? (
-          <AppText variant="caption">Sin día, no sale en Hoy: toca los días en que la haces. El punto marca hoy.</AppText>
+          <AppText variant="caption">Sin día, no sale en Hoy: toca los días en que la haces.</AppText>
         ) : null}
       </Section>
 
@@ -168,17 +170,22 @@ export default function RoutineEditorScreen() {
       <Section
         label="Ejercicios"
         right={
-          slots.length > 1 ? (
-            <Button
-              kind="text"
-              title={ordering ? 'Hecho' : 'Ordenar'}
-              onPress={() => {
-                // Each move is saved as it is made: «Hecho» only says so.
-                if (ordering) showSnackbar('Orden guardado');
-                setSorting(!ordering);
-              }}
-            />
-          ) : undefined
+          // «Añadir» up here too (1.8.2): with a long routine the row at the end was two screens down.
+          <View style={styles.sectionActions}>
+            {ordering ? null : <Button kind="text" icon="plus" title="Añadir" accessibilityLabel="Añadir ejercicio" onPress={addExercise} />}
+            {slots.length > 1 ? (
+              <Button
+                kind="text"
+                icon={ordering ? 'check' : 'swap-vertical'}
+                title={ordering ? 'Hecho' : 'Ordenar'}
+                onPress={() => {
+                  // Each move is saved as it is made: «Hecho» only says so.
+                  if (ordering) showSnackbar('Orden guardado');
+                  setSorting(!ordering);
+                }}
+              />
+            ) : null}
+          </View>
         }>
         <ListGroup inset={ROW_ICON_INSET}>
           {slots.map((slot, i) =>
@@ -187,6 +194,7 @@ export default function RoutineEditorScreen() {
                 key={slot.id}
                 name={slot.exerciseName}
                 muscles={data.muscles.get(slot.exerciseId)}
+                onTop={i > 1 ? () => move(slot, 'top') : undefined}
                 onUp={i > 0 ? () => move(slot, -1) : undefined}
                 onDown={i < slots.length - 1 ? () => move(slot, 1) : undefined}
               />
@@ -200,12 +208,7 @@ export default function RoutineEditorScreen() {
               />
             ),
           )}
-          {ordering ? null : (
-            <AddRow
-              title="Añadir ejercicio"
-              onPress={() => router.push({ pathname: '/ejercicios', params: { pickFor: String(routineId) } })}
-            />
-          )}
+          {ordering ? null : <AddRow title="Añadir ejercicio" onPress={addExercise} />}
         </ListGroup>
       </Section>
 
@@ -241,11 +244,14 @@ export default function RoutineEditorScreen() {
 function SortRow({
   name,
   muscles,
+  onTop,
   onUp,
   onDown,
 }: {
   name: string;
   muscles: ExerciseMuscles | undefined;
+  /** Straight to the first place (1.8.2): from the end of a routine it was one tap per place. */
+  onTop?: () => void;
   onUp?: () => void;
   onDown?: () => void;
 }) {
@@ -256,16 +262,17 @@ function SortRow({
         {name}
       </AppText>
       <View style={styles.arrows}>
-        {onUp ? (
-          <IconButton icon="chevron-up" size={22} color={colors.muted} label={`Subir ${name}`} onPress={onUp} />
-        ) : (
-          <View style={styles.arrowPlace} />
-        )}
-        {onDown ? (
-          <IconButton icon="chevron-down" size={22} color={colors.muted} label={`Bajar ${name}`} onPress={onDown} />
-        ) : (
-          <View style={styles.arrowPlace} />
-        )}
+        <View style={styles.arrowPlace}>
+          {onTop ? (
+            <IconButton icon="chevron-double-up" size={22} color={colors.muted} label={`Poner ${name} al principio`} onPress={onTop} />
+          ) : null}
+        </View>
+        <View style={styles.arrowPlace}>
+          {onUp ? <IconButton icon="chevron-up" size={22} color={colors.muted} label={`Subir ${name}`} onPress={onUp} /> : null}
+        </View>
+        <View style={styles.arrowPlace}>
+          {onDown ? <IconButton icon="chevron-down" size={22} color={colors.muted} label={`Bajar ${name}`} onPress={onDown} /> : null}
+        </View>
       </View>
     </View>
   );
@@ -274,15 +281,18 @@ function SortRow({
 const styles = StyleSheet.create({
   titleBlock: { gap: spacing.xs },
   flex: { flex: 1 },
+  // The text buttons keep their 44 dp touch box without making the label row taller.
+  sectionActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginVertical: -spacing.md },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.md,
     minHeight: 56,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xs,
   },
   // The last icon lines up with the 16 dp margin of the row.
-  arrows: { flexDirection: 'row', marginRight: -spacing.md },
-  arrowPlace: { width: 48, height: 48 },
+  arrows: { flexDirection: 'row', marginRight: -spacing.sm },
+  // Three arrows since 1.8.2: 40 dp each (the buttons, 48, overlap a little) leaves the name its room.
+  arrowPlace: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

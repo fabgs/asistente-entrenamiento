@@ -240,6 +240,38 @@ export function parseDecimal(text: string): number | null {
   return Number(normalized);
 }
 
+/** «25/06/1995» from ISO 'YYYY-MM-DD': a date as it is typed. */
+export function typedDateOf(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/**
+ * A date being typed on the number pad, which has no bar (1.8.2): the digits, with the bars put in
+ * as they come («2506» → «25/06», «25061995» → «25/06/1995»).
+ */
+export function maskTypedDate(text: string): string {
+  const digits = text.replace(/\D/g, '').slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
+}
+
+/**
+ * The ISO date of «25/06/1995» (day, month and a year of four digits), or why not: for a date in the
+ * past, such as a birth date. `todayIso` is the last day accepted.
+ */
+export function parseTypedDate(text: string, todayIso: string): { iso: string } | { error: string } {
+  const match = text.trim().match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/);
+  if (!match) return { error: 'Escribe el día, el mes y el año: 25/06/1995' };
+  const [day, month, year] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day);
+  if (year < 1900 || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return { error: 'Esa fecha no existe' };
+  }
+  const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  if (iso > todayIso) return { error: 'No puede ser posterior a hoy' };
+  return { iso };
+}
+
 /** Seconds from "2:30" (minutes:seconds) or a plain number of seconds. */
 export function parseDuration(text: string): number | null {
   const match = text.trim().match(/^(\d+):([0-5]?\d)$/);

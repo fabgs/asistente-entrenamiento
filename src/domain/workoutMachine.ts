@@ -61,6 +61,23 @@ export function nextStep(
 }
 
 /**
+ * What is left when «Terminar» is asked before the end, or null with nothing left. With a single
+ * exercise half done it counts its sets: «Te queda 1 ejercicio sin hacer» after two sets of three
+ * of a loose exercise read as if nothing had been done (1.8.2).
+ */
+export function unfinishedText(slots: (PlannedSlot & { name: string })[], sets: DoneSet[]): string | null {
+  const pending = slots.filter((s) => !isSlotComplete(s, sets));
+  if (pending.length === 0) return null;
+  const started = pending.filter((s) => setsDone(s.slotId, sets) > 0);
+  if (pending.length === 1 && started.length === 1) {
+    const left = pending[0].sets - setsDone(pending[0].slotId, sets);
+    return `Te ${left === 1 ? 'queda 1 serie' : `quedan ${left} series`} de «${pending[0].name}».`;
+  }
+  const what = started.length > 0 ? 'sin terminar' : 'sin hacer';
+  return `Te ${pending.length === 1 ? 'queda 1 ejercicio' : `quedan ${pending.length} ejercicios`} ${what}.`;
+}
+
+/**
  * What «Empezar rutina» and «Continuar entreno» open: the set of the exercise in progress or else of
  * the first pending one (SET_INPUT). null leaves the workout as it is: resting, or nothing left to do.
  */

@@ -29,6 +29,10 @@ interface Prompt {
   /** The number pad, and a unit inside the field («m»). */
   keyboard?: 'text' | 'number';
   suffix?: string;
+  /** Rewrites what is typed as it is typed (the bars of a date). */
+  format?: (text: string) => string;
+  /** Why the text cannot be accepted, said under the field when confirming; null accepts it. */
+  validate?: (text: string) => string | null;
   confirm: string;
   resolve: (text: string | null) => void;
 }
@@ -68,6 +72,8 @@ export function showPrompt(
     secure?: boolean;
     keyboard?: 'text' | 'number';
     suffix?: string;
+    format?: (text: string) => string;
+    validate?: (text: string) => string | null;
     confirm?: string;
   },
 ): Promise<string | null> {
@@ -141,10 +147,12 @@ export function SnackbarHost() {
 export function DialogHost() {
   const [request, setRequest] = useState<Request | null>(null);
   const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   useEffect(() => {
     present = (r) => {
       if (r?.kind === 'prompt') setText(r.value);
+      setError(null);
       setRequest(r);
     };
     return () => {
@@ -189,6 +197,11 @@ export function DialogHost() {
 
   if (request.kind === 'prompt') {
     const finish = (value: string | null) => {
+      const problem = value === null ? null : (request.validate?.(value) ?? null);
+      if (problem) {
+        setError(problem);
+        return;
+      }
       setRequest(null);
       request.resolve(value);
     };
@@ -200,7 +213,11 @@ export function DialogHost() {
             {request.message ? <AppText variant="secondary">{request.message}</AppText> : null}
             <TextField
               value={text}
-              onChangeText={setText}
+              onChangeText={(next) => {
+                setError(null);
+                setText(request.format ? request.format(next) : next);
+              }}
+              error={error ?? undefined}
               placeholder={request.placeholder}
               maxLength={request.maxLength}
               secure={request.secure}

@@ -16,6 +16,7 @@ import {
   ListRow,
   Loading,
   NumberRow,
+  RowIcon,
   Screen,
   Section,
   Segmented,
@@ -63,8 +64,9 @@ const PROGRESSIONS: { value: ProgressionKind; label: string }[] = [
 
 /** The exercise of a routine: its weight and prescription, saved with one «Guardar». */
 export default function SlotEditorScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, recien } = useLocalSearchParams<{ id: string; recien?: string }>();
   const slotId = Number(id);
+  const justAdded = recien === '1';
   const { data, reload } = useLoader(async (db) => {
     const slot = await getSlot(db, slotId);
     if (!slot) return null;
@@ -95,7 +97,7 @@ export default function SlotEditorScreen() {
       </Screen>
     );
   }
-  return <SlotForm key={data.slot.id} {...data} onChanged={reload} />;
+  return <SlotForm key={data.slot.id} {...data} justAdded={justAdded} onChanged={reload} />;
 }
 
 function SlotForm({
@@ -105,8 +107,11 @@ function SlotForm({
   defaultRest,
   change,
   last,
+  justAdded,
   onChanged,
 }: {
+  /** Just picked for the routine, in the catalog or newly created. */
+  justAdded: boolean;
   slot: Slot;
   routine: Routine | null;
   defaultIncrement: number;
@@ -238,7 +243,25 @@ function SlotForm({
           ),
         }}
       />
-      {routine ? <AppText variant="secondary">{routine.name}</AppText> : null}
+      {/* Just picked for the routine (1.8.2): it says it is already there, which the screen of an
+          exercise that exists did not, and four of five testers doubted. */}
+      {routine ? (
+        <AppText variant="secondary">
+          {justAdded ? `Ya está en «${routine.name}». Ajusta el peso y las series si quieres.` : routine.name}
+        </AppText>
+      ) : null}
+
+      {/* Up here (1.8.2): at the end of the screen, or in the ⋮, the progress was found by chance. */}
+      {lastTime ? (
+        <ListGroup>
+          <ListRow
+            left={<RowIcon name="chart-line" />}
+            title="Ver progreso"
+            subtitle={`Última vez: ${lastTime}`}
+            onPress={() => router.push(`/progreso/${slot.exerciseId}`)}
+          />
+        </ListGroup>
+      ) : null}
 
       <Section label={bodyweight ? 'Lastre' : slot.exercisePair ? 'Peso de cada mancuerna' : 'Peso'}>
         <Card>
@@ -361,16 +384,6 @@ function SlotForm({
       </Section>
 
       <TextField label="Nota" value={note} onChangeText={setNote} multiline help="Se ve en la serie" />
-
-      {lastTime ? (
-        <ListGroup>
-          <ListRow
-            title="Últimas sesiones"
-            subtitle={lastTime}
-            onPress={() => router.push(`/progreso/${slot.exerciseId}`)}
-          />
-        </ListGroup>
-      ) : null}
     </Screen>
   );
 }

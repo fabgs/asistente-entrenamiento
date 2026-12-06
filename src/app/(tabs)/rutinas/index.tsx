@@ -71,7 +71,7 @@ export default function RoutinesScreen() {
 
   // Nothing is created until the name is confirmed (D29).
   const newRoutine = useCallback(async () => {
-    const name = await showPrompt('Nueva rutina', { value: '', placeholder: 'Día 5: Full body', confirm: 'Crear' });
+    const name = await showPrompt('Nueva rutina', { value: '', placeholder: 'Por ejemplo: Piernas', confirm: 'Crear' });
     if (name === null) return;
     const id = await queueWrite(() => createRoutine(db, name.trim() || 'Nueva rutina'));
     reschedule(db);

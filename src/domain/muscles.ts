@@ -297,6 +297,16 @@ export function formatSetsOfPlan(done: number, planned: number, unit = false): s
   return `${n(done)} ${done === 1 ? 'serie' : 'series'}`;
 }
 
+/**
+ * The row of a muscle in «Series por músculo», with the words of its legend (1.8.2): «0 hechas ·
+ * plan 10». «0 de 10» was read as a score, or as ten done out of some other total.
+ */
+export function formatSetsDoneAndPlan(done: number, planned: number): string {
+  if (planned <= 0) return formatSetsOfPlan(done, planned);
+  const n = (v: number) => formatNumber(v, 1);
+  return `${n(done)} ${done === 1 ? 'hecha' : 'hechas'} · plan ${n(planned)}`;
+}
+
 export interface MuscleContribution {
   exerciseId: number;
   role: MuscleRole;

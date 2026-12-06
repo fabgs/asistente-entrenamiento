@@ -15,7 +15,8 @@ export const SEED: SeedData = {
     heightCm: null,
     weightKg: null,
     activityFactor: 1.5,
-    deficitKcal: 400,
+    // «Mantener» (1.8.2): until then a new install came with «Perder 400 kcal» that nobody had chosen.
+    deficitKcal: 0,
     proteinGPerKg: DEFAULT_PER_KG.proteinGPerKg,
     fatGPerKg: DEFAULT_PER_KG.fatGPerKg,
     waterLPerKg: waterLPerKg(DEFAULT_PER_KG.waterMlPerKg),

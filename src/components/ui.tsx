@@ -226,6 +226,7 @@ export function IconButton({
   size = 24,
   color = colors.text,
   disabled = false,
+  caption,
 }: {
   icon: IconName;
   label: string;
@@ -233,6 +234,8 @@ export function IconButton({
   size?: number;
   color?: string;
   disabled?: boolean;
+  /** A small word under the icon (1.8.2), where the icon alone did not say what it does («Editar»). */
+  caption?: string;
 }) {
   return (
     <Pressable
@@ -242,8 +245,13 @@ export function IconButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       android_ripple={{ color: colors.ripple, borderless: true, radius: 24 }}
-      style={styles.iconButton}>
+      style={[styles.iconButton, caption ? styles.iconButtonCaptioned : null]}>
       <Icon name={icon} size={size} color={disabled ? colors.disabledText : color} />
+      {caption ? (
+        <Text style={[styles.iconCaption, { color: disabled ? colors.disabledText : color }]} maxFontSizeMultiplier={1.15}>
+          {caption}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -252,6 +260,13 @@ export function IconButton({
 export const HeaderButton = (props: { icon: IconName; label: string; onPress: () => void }) => (
   <View style={{ marginRight: IOS ? 0 : -12 }}>
     <IconButton {...props} />
+  </View>
+);
+
+/** A header action that needs its word next to the icon («Compra»), before the icon ones. */
+export const HeaderTextButton = (props: { icon: IconName; title: string; label: string; onPress: () => void }) => (
+  <View style={{ justifyContent: 'center', marginRight: spacing.xs }}>
+    <Button kind="text" icon={props.icon} title={props.title} accessibilityLabel={props.label} onPress={props.onPress} />
   </View>
 );
 
@@ -548,7 +563,7 @@ export function Stepper({
         />
       ) : (
         <Pressable
-          style={styles.stepperValueBox}
+          style={[styles.stepperValueBox, typing && styles.typable]}
           disabled={!typing}
           onPress={() => setTyped(toText(value))}
           accessibilityRole={typing ? 'button' : 'text'}
@@ -721,7 +736,8 @@ export function SwitchRow({
 }
 
 /**
- * The seven days in one row (Lun…Dom) with a dot under today. `multiple` lets several be chosen
+ * The seven days in one row (Lun…Dom) with «hoy» under today (a dot until 1.8.2: nobody knew what
+ * it meant). `multiple` lets several be chosen
  * (routines, "Copiar a…"); otherwise one (Dieta). Days in `hide` are not offered.
  */
 export function DayPicker({
@@ -754,7 +770,11 @@ export function DayPicker({
             accessibilityLabel={WEEKDAY_NAMES[day]}
             style={[styles.day, on && styles.dayOn]}>
             <Text style={[styles.dayText, on && { color: colors.primary }]}>{WEEKDAY_NAMES[day].slice(0, 3)}</Text>
-            {day === todayIso ? <View style={[styles.todayDot, on && { backgroundColor: colors.primary }]} /> : null}
+            {day === todayIso ? (
+              <Text style={[styles.todayMark, on && { color: colors.primary }]} maxFontSizeMultiplier={1.15}>
+                hoy
+              </Text>
+            ) : null}
           </Pressable>
         );
       })}
@@ -935,7 +955,11 @@ export function ListGroup({ children, style, inset = spacing.lg }: { children: R
   );
 }
 
-/** Every row that opens something has a chevron; an editable one shows its value. */
+/**
+ * Every row that opens something has a chevron; an editable one shows its value. `onLongPress` runs
+ * when the finger lifts (1.8.2), with a tick when the press is long enough: an action that takes
+ * the row away (archiving) ran with the finger still on it, and the next touch on the screen was lost.
+ */
 export function ListRow({
   title,
   subtitle,
@@ -957,10 +981,23 @@ export function ListRow({
   titleLines?: number;
   disabled?: boolean;
 }) {
+  const held = useRef(false);
   return (
     <Pressable
       onPress={onPress}
-      onLongPress={onLongPress}
+      onLongPress={
+        onLongPress
+          ? () => {
+              held.current = true;
+              Haptics.selectionAsync();
+            }
+          : undefined
+      }
+      onPressOut={() => {
+        if (!held.current) return;
+        held.current = false;
+        onLongPress?.();
+      }}
       disabled={disabled || (!onPress && !onLongPress)}
       accessibilityRole={onPress ? 'button' : undefined}
       android_ripple={onPress || onLongPress ? { color: colors.pressed } : undefined}
@@ -1033,6 +1070,21 @@ export function Figure({ value, unit, caption }: { value: string; unit?: string;
           {caption}
         </AppText>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * What tapping a row does, said on the row («Cambiar»): a small outlined pill, not a button itself
+ * (the whole row is). A bare green word or a lone pencil did not look like something to tap (1.8.2).
+ */
+export function ActionHint({ label, icon }: { label: string; icon?: IconName }) {
+  return (
+    <View style={styles.actionHint}>
+      {icon ? <Icon name={icon} size={16} color={colors.primary} /> : null}
+      <AppText variant="label" weight="600" style={{ color: colors.primary }}>
+        {label}
+      </AppText>
     </View>
   );
 }
@@ -1218,7 +1270,12 @@ export function NumberRow({
           style={[styles.miniValue, styles.miniInput]}
         />
       ) : (
-        <Pressable onPress={() => setTyped(formatNumber(value))} hitSlop={6} accessibilityRole="button" accessibilityHint="Toca para escribir el valor">
+        <Pressable
+          onPress={() => setTyped(formatNumber(value))}
+          hitSlop={6}
+          style={styles.typable}
+          accessibilityRole="button"
+          accessibilityHint="Toca para escribir el valor">
           <Text style={styles.miniValue} maxFontSizeMultiplier={1.15}>
             {format(value)}
           </Text>
@@ -1387,6 +1444,8 @@ const styles = StyleSheet.create({
   buttonText: { ...type.rowValue, flexShrink: 1 },
   buttonTextXl: type.buttonXl,
   iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  iconButtonCaptioned: { width: undefined, minWidth: 48, height: undefined, minHeight: 48, gap: 2 },
+  iconCaption: { ...type.axis },
   headerActions: { flexDirection: 'row', marginRight: IOS ? 0 : -12 },
   floating: {
     minWidth: 44,
@@ -1471,6 +1530,9 @@ const styles = StyleSheet.create({
   stepperValue: { color: colors.text, ...type.metric, textAlign: 'center', fontVariant: ['tabular-nums'] },
   stepperValueBig: { color: colors.text, ...type.display, textAlign: 'center', fontVariant: ['tabular-nums'], includeFontPadding: false },
   stepperInput: { flex: 1, padding: 0, borderBottomWidth: 2, borderBottomColor: colors.primary },
+  // The line of a text field under a figure that can be typed (1.8.2): in the tests nobody guessed
+  // that tapping the number opens the keyboard. The same line turns green while typing.
+  typable: { borderBottomWidth: 2, borderBottomColor: colors.muted },
   days: { flexDirection: 'row', gap: spacing.xs },
   day: {
     flex: 1,
@@ -1482,7 +1544,7 @@ const styles = StyleSheet.create({
   },
   dayOn: { backgroundColor: colors.primaryTint },
   dayText: { ...type.control, color: colors.muted },
-  todayDot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.muted },
+  todayMark: { ...type.axis, marginTop: -3, color: colors.muted },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   statRow: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: colors.card, borderRadius: radius.lg, overflow: 'hidden', ...cardOutline },
   statDivider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.border },
@@ -1503,6 +1565,17 @@ const styles = StyleSheet.create({
   // The padding keeps a subtitle of two lines (or a big system font) off the edges.
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
   numberRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56 },
+  actionHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 28,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.cardAlt,
+  },
   miniButton: {
     width: 44,
     height: 44,

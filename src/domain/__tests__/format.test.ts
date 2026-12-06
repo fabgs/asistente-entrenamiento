@@ -29,6 +29,9 @@ import {
   spokenTarget,
   parseDecimal,
   parseDuration,
+  maskTypedDate,
+  parseTypedDate,
+  typedDateOf,
 } from '../format';
 
 describe('format', () => {
@@ -87,6 +90,34 @@ describe('format', () => {
     expect(parseDuration('90')).toBe(90);
     expect(parseDuration('2:')).toBeNull();
     expect(parseDuration('2:75')).toBeNull();
+  });
+
+  it('puts the bars in a date typed on the number pad (1.8.2)', () => {
+    expect(maskTypedDate('')).toBe('');
+    expect(maskTypedDate('2')).toBe('2');
+    expect(maskTypedDate('25')).toBe('25');
+    expect(maskTypedDate('250')).toBe('25/0');
+    expect(maskTypedDate('25/06')).toBe('25/06');
+    expect(maskTypedDate('25/061')).toBe('25/06/1');
+    expect(maskTypedDate('25061995')).toBe('25/06/1995');
+    expect(maskTypedDate('25/06/19956')).toBe('25/06/1995');
+    // Deleting the digit after a bar takes the bar with it: nothing gets stuck.
+    expect(maskTypedDate('25/')).toBe('25');
+    expect(typedDateOf('1995-06-05')).toBe('05/06/1995');
+  });
+
+  it('reads a typed date, or says why not (1.8.2)', () => {
+    const today = '2026-12-06';
+    expect(parseTypedDate('25/06/1995', today)).toEqual({ iso: '1995-06-25' });
+    expect(parseTypedDate('5-6-1995', today)).toEqual({ iso: '1995-06-05' });
+    expect(parseTypedDate('29/02/2024', today)).toEqual({ iso: '2024-02-29' });
+    expect(parseTypedDate('06/12/2026', today)).toEqual({ iso: '2026-12-06' });
+    expect(parseTypedDate('25/06', today)).toEqual({ error: 'Escribe el día, el mes y el año: 25/06/1995' });
+    expect(parseTypedDate('25/06/95', today)).toEqual({ error: 'Escribe el día, el mes y el año: 25/06/1995' });
+    expect(parseTypedDate('31/02/1990', today)).toEqual({ error: 'Esa fecha no existe' });
+    expect(parseTypedDate('10/13/1990', today)).toEqual({ error: 'Esa fecha no existe' });
+    expect(parseTypedDate('01/01/1850', today)).toEqual({ error: 'Esa fecha no existe' });
+    expect(parseTypedDate('07/12/2026', today)).toEqual({ error: 'No puede ser posterior a hoy' });
   });
 
   it('formats dates with the year', () => {

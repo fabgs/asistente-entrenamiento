@@ -3,7 +3,7 @@ import bigCatalog from '../../../data/seed/exercise-catalog.json';
 import { CARDIO_CATALOG, CARDIO_SYNONYMS, searchCardioCatalog } from '../cardioCatalog';
 import { COMMON_EXERCISES, EXERCISE_SYNONYMS, searchExercises } from '../exerciseSearch';
 import { normalizeForSearch } from '../format';
-import { isMuscle, type ExerciseMuscles, type Muscle } from '../muscles';
+import { isMuscle, MUSCLE_INFO, type ExerciseMuscles, type Muscle } from '../muscles';
 import { matchesSearch, parseSearch, searchRank } from '../search';
 
 describe('search of the pickers (1.8.1): word by word', () => {
@@ -58,6 +58,30 @@ describe('search of the pickers (1.8.1): word by word', () => {
   });
 });
 
+describe('a synonym still being typed (1.8.2)', () => {
+  const synonyms = new Map([
+    ['natacion', 'nadar'],
+    ['nado', 'nadar'],
+    ['press frances', 'rompecraneos'],
+    ['pullup', 'dominadas'],
+    ['pulldown', 'jalon'],
+  ]);
+
+  it('reads the last word, from three letters, as what the synonym it starts stands for', () => {
+    expect(parseSearch('nat', synonyms)).toEqual([['nat'], ['nadar']]);
+    expect(parseSearch('na', synonyms)).toEqual([['na']]);
+    expect(parseSearch('pull', synonyms)).toEqual([['pull'], ['dominadas'], ['jalon']]);
+    expect(parseSearch('nat piscina', synonyms)).toEqual([['nat', 'piscina']]);
+    expect(parseSearch('curso nat', synonyms)).toEqual([['curso', 'nat'], ['curso', 'nadar']]);
+  });
+
+  it('leaves alone a whole synonym, one of two words and the little words', () => {
+    expect(parseSearch('natacion', synonyms)).toEqual([['natacion'], ['nadar']]);
+    expect(parseSearch('pre', synonyms)).toEqual([['pre']]);
+    expect(parseSearch('curl con', new Map([['contractora', 'aperturas']]))).toEqual([['curl']]);
+  });
+});
+
 describe('search of exercises (1.8.1)', () => {
   const seedNames = (catalog.exercises as { name: string; equipment: string | null }[]).map((e) => ({ ...e, primary: [], secondary: [] }));
   const all = [...seedNames, ...bigCatalog]
@@ -102,6 +126,23 @@ describe('search of exercises (1.8.1)', () => {
     expect(names('zzzz')).toEqual([]);
   });
 
+  it('reads the name of a muscle group as the exercises of that group (1.8.2)', () => {
+    const groupsOf = (name: string) => {
+      const e = all.find((x) => x.name === name)!;
+      return (muscles.get(e.id)?.primary ?? []).map((m) => MUSCLE_INFO[m].group);
+    };
+    const arms = names('brazos');
+    expect(arms.slice(0, 20).every((name) => groupsOf(name).includes('arms'))).toBe(true);
+    // The one that only has the word in its name is still found, after them.
+    const byName = arms.indexOf('Jalón con brazos rectos');
+    expect(byName).toBeGreaterThan(20);
+    expect(groupsOf('Jalón con brazos rectos')).not.toContain('arms');
+    expect(names('piernas').slice(0, 20).every((name) => groupsOf(name).includes('legs'))).toBe(true);
+    expect(names('barriga').length).toBeGreaterThan(5);
+    // Two words are not a group asked for: the name comes first, as before.
+    expect(names('jalon brazos')[0]).toBe('Jalón con brazos rectos');
+  });
+
   it('knows only exercises of the app as usual ones, and synonyms that lead somewhere', () => {
     const known = new Set(all.map((e) => normalizeForSearch(e.name)));
     for (const name of COMMON_EXERCISES) expect([name, known.has(normalizeForSearch(name))]).toEqual([name, true]);
@@ -119,6 +160,12 @@ describe('search of the cardio catalog (1.8.1)', () => {
     expect(names('running')).toEqual(['Correr', 'Correr por montaña', 'Correr en cinta']);
     expect(names('remo')).toEqual(['Remo en máquina']);
     expect(names('caminar cinta')).toEqual(['Caminar en cinta']);
+  });
+
+  it('finds them while the other name is still being typed (1.8.2)', () => {
+    expect(names('nat')).toEqual(['Nadar']);
+    expect(names('pisc')).toEqual(['Nadar']);
+    expect(names('bicic')[0]).toBe('Bici');
   });
 
   it('puts what is called like that before what is only recorded like that', () => {

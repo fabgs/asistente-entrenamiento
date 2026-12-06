@@ -54,6 +54,10 @@ export const EXERCISE_SYNONYMS: SearchSynonyms = new Map(
     femoral: 'isquios',
     isquiotibial: 'isquios',
     pantorrilla: 'gemelo',
+    barriga: 'abdomen',
+    tripa: 'abdomen',
+    culo: 'gluteo',
+    trasero: 'gluteo',
     soleo: 'gemelo',
     // Equipment.
     smith: 'multipower',
@@ -142,6 +146,9 @@ export function searchExercises<E extends { id: number; name: string; equipment:
 ): E[] {
   const search = parseSearch(query, EXERCISE_SYNONYMS);
   if (search.length === 0) return [...exercises];
+  // A muscle group asked for by its name (1.8.2): «brazos» is the biceps and triceps exercises, not
+  // «Jalón con brazos rectos», which only has the word in its name.
+  const asked = new Set(MUSCLE_GROUPS.filter((g) => searchRank(search, [[g.label]]) !== null).map((g) => g.key));
   const found: { exercise: E; order: number; common: number }[] = [];
   for (const exercise of exercises) {
     const muscles = musclesOf.get(exercise.id);
@@ -155,7 +162,8 @@ export function searchExercises<E extends { id: number; name: string; equipment:
     if (rank === null) continue;
     const late = startsWith(search, exercise.name) ? 0 : 2;
     const common = COMMON.get(normalizeForSearch(exercise.name));
-    found.push({ exercise, order: rank * 4 + late + (common === undefined ? 1 : 0), common: common ?? 0 });
+    const outside = asked.size > 0 && !primary.some((m) => asked.has(MUSCLE_INFO[m].group)) ? 100 : 0;
+    found.push({ exercise, order: outside + rank * 4 + late + (common === undefined ? 1 : 0), common: common ?? 0 });
   }
   // Array.prototype.sort is stable: equals stay as they came.
   return found.sort((a, b) => a.order - b.order || a.common - b.common).map((f) => f.exercise);

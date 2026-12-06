@@ -1,8 +1,7 @@
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { pickDate } from '@/components/datePick';
-import { showSnackbar } from '@/components/Dialog';
+import { showDialog, showPrompt, showSnackbar } from '@/components/Dialog';
 import { LineChart } from '@/components/LineChart';
 import { MuscleWeekSection } from '@/components/MuscleWeek';
 import { WeightSheet } from '@/components/WeightSheet';
@@ -37,10 +36,10 @@ import {
   type WeightEntry,
 } from '@/db/repositories/settings';
 import { formatWeightDelta, goalLabel, missingForTargets } from '@/domain/bodyProfile';
-import { formatDateWithYear, formatNumber, formatShortDate, NBSP } from '@/domain/format';
+import { formatDateWithYear, formatNumber, formatShortDate, maskTypedDate, NBSP, parseTypedDate, typedDateOf } from '@/domain/format';
 import { countOf } from '@/domain/progress';
 import { ageOn, type Sex } from '@/domain/nutrition';
-import { localDateString, pickerStartDate, today as todayDate } from '@/domain/schedule';
+import { localDateString } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
 import { colors, spacing } from '@/theme';
 
@@ -48,6 +47,7 @@ import { colors, spacing } from '@/theme';
 const RECENT_WEIGHTS = 3;
 const FIRST_WEIGHT_KG = 70;
 const FIRST_HEIGHT_CM = 170;
+const HEIGHT_CM = { min: 100, max: 230 };
 
 /**
  * Your body (PLAN.md §4): the muscles of the week, the weight and the data the targets come from.
@@ -124,11 +124,40 @@ function ProfileBody({
   const targetLine = (kcal: number) => `Tu objetivo: ${formatNumber(kcal, 0)}${NBSP}kcal al día`;
   const seeTargets = { label: 'Ver', onPress: () => router.push('/objetivos') };
 
-  const save = (patch: Partial<Profile>) => {
+  /** `base`: the profile it is added to, when several are saved in a row («Completa tu perfil»). */
+  const save = (patch: Partial<Profile>, base: Profile = profile) => {
     setProfile((p) => ({ ...p, ...patch }));
     void updateProfile(db, patch);
-    const now = nutritionTargetsOf({ ...profile, ...patch }, weight, today);
-    if (!targets && now) showSnackbar(targetLine(now.targetKcal), seeTargets);
+    const now = nutritionTargetsOf({ ...base, ...patch }, weight, today);
+    if (!nutritionTargetsOf(base, weight, today) && now) showSnackbar(targetLine(now.targetKcal), seeTargets);
+  };
+
+  /**
+   * «Completa tu perfil» (1.8.2): what is missing, asked one thing after another, ending in the
+   * weight sheet, whose saving says the calories. Until then the card was a text that did nothing
+   * and each datum had to be found further down. Cancelling any step leaves what was already saved.
+   */
+  const complete = async () => {
+    let next = profile;
+    const first = !next.birthDate || next.heightCm === null;
+    if (!next.birthDate) {
+      const birthDate = await askBirthDate(null, today);
+      if (!birthDate) return;
+      save({ birthDate }, next);
+      next = { ...next, birthDate };
+    }
+    if (next.heightCm === null) {
+      const heightCm = await askHeight();
+      if (heightCm === null) return;
+      save({ heightCm }, next);
+      next = { ...next, heightCm };
+    }
+    if (first) {
+      const sex = await askSex();
+      if (!sex) return;
+      if (sex !== next.sex) save({ sex }, next);
+    }
+    if (weight === null) setSheet({ entry: null });
   };
 
   const saveWeight = async (date: string, kg: number) => {
@@ -157,7 +186,12 @@ function ProfileBody({
     <Screen>
       {missing ? (
         <ListGroup>
-          <ListRow left={<RowIcon name="account-alert-outline" color={colors.warning} />} title="Completa tu perfil" subtitle={missing} />
+          <ListRow
+            left={<RowIcon name="account-alert-outline" color={colors.warning} />}
+            title="Completa tu perfil"
+            subtitle={<AppText variant="secondary">{missing}. Toca y te lo pregunto para calcular tus calorías.</AppText>}
+            onPress={complete}
+          />
         </ListGroup>
       ) : null}
 
@@ -196,15 +230,18 @@ function ProfileBody({
             title="Fecha de nacimiento"
             subtitle={profile.birthDate ? `${ageOn(profile.birthDate, today)} años` : undefined}
             right={<RowValue text={profile.birthDate ? shortDateWithYear(profile.birthDate) : null} />}
-            onPress={() => pickBirthDate(profile.birthDate, (birthDate) => save({ birthDate }))}
+            onPress={async () => {
+              const birthDate = await askBirthDate(profile.birthDate, today);
+              if (birthDate && birthDate !== profile.birthDate) save({ birthDate });
+            }}
           />
           <View style={styles.inlineRow}>
             <NumberRow
               label="Altura"
               value={profile.heightCm ?? FIRST_HEIGHT_CM}
               onChange={(cm) => save({ heightCm: profile.heightCm === null ? FIRST_HEIGHT_CM : cm })}
-              min={100}
-              max={230}
+              min={HEIGHT_CM.min}
+              max={HEIGHT_CM.max}
               format={(cm) => (profile.heightCm === null ? '–' : `${formatNumber(cm)}${NBSP}cm`)}
             />
           </View>
@@ -252,16 +289,52 @@ function RowValue({ text }: { text: string | null }) {
 /** "25 jun 1995" */
 const shortDateWithYear = (iso: string) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
-/** The system calendar, as DateField opens it, but from a row. */
-function pickBirthDate(value: string | null, onChange: (iso: string) => void) {
-  pickDate({
-    value: pickerStartDate(value, 25),
-    mode: 'date',
-    title: 'Fecha de nacimiento',
-    maximumDate: todayDate(),
-    wheels: true,
-    onPick: (date) => onChange(localDateString(date)),
+/**
+ * The birth date, typed (1.8.2): day, month and year on the number pad, the bars put in as they come.
+ * The wheels of the system (1.8.1) took the testers 10 to 25 moves and made one give up; the
+ * calendar before them started in 2001 and went month by month. Null if cancelled.
+ */
+async function askBirthDate(value: string | null, today: string): Promise<string | null> {
+  const text = await showPrompt('Fecha de nacimiento', {
+    value: value ? typedDateOf(value) : '',
+    message: 'Escribe el día, el mes y el año.',
+    placeholder: 'DD/MM/AAAA',
+    keyboard: 'number',
+    format: maskTypedDate,
+    validate: (typed) => {
+      const parsed = parseTypedDate(typed, today);
+      return 'error' in parsed ? parsed.error : null;
+    },
   });
+  if (text === null) return null;
+  const parsed = parseTypedDate(text, today);
+  return 'iso' in parsed ? parsed.iso : null;
+}
+
+async function askHeight(): Promise<number | null> {
+  const read = (typed: string) => {
+    const cm = Number(typed.trim());
+    return /^\d+$/.test(typed.trim()) && cm >= HEIGHT_CM.min && cm <= HEIGHT_CM.max ? cm : null;
+  };
+  const text = await showPrompt('Altura', {
+    value: '',
+    placeholder: String(FIRST_HEIGHT_CM),
+    keyboard: 'number',
+    suffix: 'cm',
+    validate: (typed) => (read(typed) === null ? `En centímetros, entre ${HEIGHT_CM.min} y ${HEIGHT_CM.max}` : null),
+  });
+  return text === null ? null : read(text);
+}
+
+/** Asked, not left at the «Hombre» a new profile comes with: it changes the calories. */
+function askSex(): Promise<Sex | null> {
+  return new Promise((resolve) =>
+    showDialog('Sexo', 'Cambia el cálculo de tus calorías.', [
+      { text: 'Hombre', onPress: () => resolve('male') },
+      { text: 'Mujer', onPress: () => resolve('female') },
+      { text: 'Cancelar', style: 'cancel', onPress: () => resolve(null) },
+    ]),
+  );
 }
 
 function WeightHistory({ weights, onOpen }: { weights: WeightEntry[]; onOpen: (entry: WeightEntry) => void }) {

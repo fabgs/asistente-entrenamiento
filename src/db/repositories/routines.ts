@@ -349,6 +349,19 @@ export async function moveSlot(db: Db, slotId: number, delta: -1 | 1): Promise<v
   });
 }
 
+/** «Al principio» while ordering (1.8.2): the first of its routine, the others keeping their order. */
+export async function moveSlotToTop(db: Db, slotId: number): Promise<void> {
+  const slot = await getSlot(db, slotId);
+  if (!slot) return;
+  const ids = (await listSlots(db, slot.routineId)).map((s) => s.id);
+  if (ids.indexOf(slotId) <= 0) return;
+  const ordered = [slotId, ...ids.filter((id) => id !== slotId)];
+  await db.withTransactionAsync(async () => {
+    for (const [position, id] of ordered.entries()) {
+      await db.runAsync('UPDATE routine_slot SET position = ? WHERE id = ?', position, id);
+    }
+  });
+}
 
 /**
  * The slot to do an exercise loose with («Ejercicio suelto»): the one of an active routine (the last

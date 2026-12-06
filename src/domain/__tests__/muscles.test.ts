@@ -6,6 +6,7 @@ import {
   formatConstancy,
   formatDaysAgo,
   formatSetsOfPlan,
+  formatSetsDoneAndPlan,
   hasMuscles,
   isMuscle,
   lastWorkedPerMuscle,
@@ -109,6 +110,9 @@ describe('muscles', () => {
     expect(formatSetsOfPlan(0, 3.5)).toBe('0 de 3,5');
     expect(formatSetsOfPlan(2, 0)).toBe('2 series');
     expect(formatSetsOfPlan(1, 0)).toBe('1 serie');
+    expect(formatSetsDoneAndPlan(0, 10)).toBe('0 hechas · plan 10');
+    expect(formatSetsDoneAndPlan(1, 3.5)).toBe('1 hecha · plan 3,5');
+    expect(formatSetsDoneAndPlan(2, 0)).toBe('2 series');
   });
 
   it('lists what gives sets to a muscle: primary first, then the most sets', () => {

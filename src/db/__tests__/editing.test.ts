@@ -16,6 +16,7 @@ import {
   listRoutines,
   listSlots,
   moveSlot,
+  moveSlotToTop,
   renameRoutine,
   routinesForWeekday,
   setRoutineWeekdays,
@@ -113,6 +114,17 @@ describe('routine editing', () => {
     expect((await listSlots(db, routineId)).slice(0, 2).map((s) => s.id)).toEqual([second.id, first.id]);
     await moveSlot(db, second.id, -1); // already first: no-op
     expect((await listSlots(db, routineId))[0].id).toBe(second.id);
+  });
+
+  it('moves an exercise to the top and keeps the order of the others', async () => {
+    const db = await seededDb();
+    const routineId = (await listRoutines(db))[0].id;
+    const before = (await listSlots(db, routineId)).map((s) => s.id);
+    const last = before[before.length - 1];
+    await moveSlotToTop(db, last);
+    expect((await listSlots(db, routineId)).map((s) => s.id)).toEqual([last, ...before.slice(0, -1)]);
+    await moveSlotToTop(db, last); // already first: no-op
+    expect((await listSlots(db, routineId))[0].id).toBe(last);
   });
 
   it('removes an exercise but keeps its sets and drops its suggestion', async () => {

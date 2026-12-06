@@ -45,6 +45,21 @@ function withSynonyms(words: readonly string[], synonyms: SearchSynonyms): strin
   return changed ? out : null;
 }
 
+/**
+ * A synonym still being typed (1.8.2: «nat» found nothing until «natacion» was whole): the last word,
+ * from three letters, read as each thing a one-word synonym starting like that stands for. At most three.
+ */
+function halfTypedSynonyms(words: readonly string[], synonyms: SearchSynonyms): string[][] {
+  const last = words[words.length - 1];
+  if (last === undefined || last.length < 3 || FILLERS.has(last)) return [];
+  const meanings = new Set<string>();
+  for (const [key, meaning] of synonyms) {
+    if (key.length > last.length && !key.includes(' ') && key.startsWith(last)) meanings.add(meaning);
+    if (meanings.size === 3) break;
+  }
+  return [...meanings].map((meaning) => [...words.slice(0, -1), ...wordsOf(meaning)].filter((w) => !FILLERS.has(w)));
+}
+
 const NONE: SearchSynonyms = new Map();
 
 /** Empty (no readings) when there is nothing to look for: everything matches. */
@@ -54,7 +69,7 @@ export function parseSearch(query: string, synonyms: SearchSynonyms = NONE): Par
   const meaningful = typed.filter((w) => !FILLERS.has(w));
   const words = meaningful.length > 0 ? meaningful : typed;
   const other = withSynonyms(typed, synonyms)?.filter((w) => !FILLERS.has(w));
-  return other && other.length > 0 ? [words, other] : [words];
+  return [words, ...(other && other.length > 0 ? [other] : []), ...halfTypedSynonyms(typed, synonyms).filter((r) => r.length > 0)];
 }
 
 /**

@@ -109,8 +109,11 @@ export function RoutineCard(props: RoutineCardProps) {
         </Pressable>
         {props.mode === 'routines' ? (
           <View style={styles.edit}>
+            {/* With its word under it (1.8.2): a lone pencil said little to those who do not know the
+                app, and the word beside it took the title's room. */}
             <IconButton
               icon="pencil-outline"
+              caption="Editar"
               label={`Editar ${routine.name}`}
               size={22}
               color={colors.muted}

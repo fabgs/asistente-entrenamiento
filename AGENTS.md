@@ -63,6 +63,8 @@ npm run typecheck && npm run lint && npm test
 
 Lo mismo corre en GitHub en cada push a una rama ([tests.yml](.github/workflows/tests.yml), en Linux y con `npm ci`, así que también ve un lock que al npm 10 no le vale y un import con las mayúsculas cambiadas) y antes de compilar el `.ipa` (`ios.yml` lo llama: si falla, no se compila). **No sustituye a pasarlo aquí antes del commit**: allí el fallo llega con el commit ya subido. Su estado y sus errores, con `python scripts/ios_runs.py tests.yml`. Con el emulador abierto, donde Jest molesta, se puede subir una rama y dejarle los tests a GitHub.
 
+**Usuarios sintéticos** ([scripts/ux/](scripts/ux/README.md), desde la 1.8.1): agentes que no conocen la app hacen una tarea en el emulador y cuentan dónde tropiezan. Una tanda cuesta horas y tokens: **solo cuando el usuario la pide**, y lo que salga se le cuenta con propuestas antes de cambiar nada. El mismo mando (`python scripts/ux/ux.py m1 ver`, `tocar X Y`…) sirve para comprobar un cambio a mano en el emulador desde sus instantáneas, con la letra al 100 % o al 130 %.
+
 Lo que dependa de notificaciones, segundo plano o permisos **no está terminado hasta probarlo en un Android real** (checklist de [docs/pruebas.md](docs/pruebas.md)). Si no puedes probarlo, dilo explícitamente.
 
 ## Repo público: privacidad

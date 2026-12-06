@@ -2,12 +2,14 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ExerciseList, sortByName } from '@/components/ExerciseList';
+import { showSnackbar } from '@/components/Dialog';
 import { SearchField } from '@/components/SearchField';
 import { Button, EmptyState, HeaderButton, ListGroup, ListRow, Loading, RowIcon } from '@/components/ui';
 import { listArchivedExercises, listExercises, type Exercise } from '@/db/repositories/exercises';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
 import { addSlot } from '@/db/repositories/routines';
-import { hasMuscles, matchesExercise } from '@/domain/muscles';
+import { searchExercises } from '@/domain/exerciseSearch';
+import { hasMuscles } from '@/domain/muscles';
 import { useDb, useLoader } from '@/hooks/data';
 import { queueWrite, reschedule } from '@/hooks/editing';
 import { spacing } from '@/theme';
@@ -55,9 +57,11 @@ export default function ExercisesScreen() {
   }
 
   const wanted = query.trim();
-  const visible = data.exercises
-    .filter((e) => !onlyIds || (onlyIds.includes(e.id) && !hasMuscles(data.muscles.get(e.id))))
-    .filter((e) => matchesExercise(wanted, e.name, data.muscles.get(e.id)));
+  const visible = searchExercises(
+    wanted,
+    data.exercises.filter((e) => !onlyIds || (onlyIds.includes(e.id) && !hasMuscles(data.muscles.get(e.id)))),
+    data.muscles,
+  );
 
   const choose = async (exercise: Exercise) => {
     if (routineId === null) {
@@ -70,6 +74,7 @@ export default function ExercisesScreen() {
       const slotId = await queueWrite(() => addSlot(db, routineId, exercise));
       reschedule(db);
       router.replace(`/slot/${slotId}`);
+      showSnackbar(`«${exercise.name}», en la rutina`);
     } finally {
       setAdding(false);
     }

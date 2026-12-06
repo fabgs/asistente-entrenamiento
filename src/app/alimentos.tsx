@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { showSnackbar } from '@/components/Dialog';
 import { Sheet } from '@/components/Sheet';
 import {
   AppText,
@@ -19,6 +20,7 @@ import {
 import { addDietItem, addEatenFood, listFoods, type Food } from '@/db/repositories/diet';
 import { planSource, weekdaySource, type DietSource, type Meal } from '@/domain/diet';
 import { formatNumber, NBSP, normalizeForSearch } from '@/domain/format';
+import { matchesSearch } from '@/domain/search';
 import { kcalOf, macrosFor } from '@/domain/nutrition';
 import { localDateString } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
@@ -83,9 +85,8 @@ export default function FoodsScreen() {
     );
   }
 
-  const search = normalizeForSearch(query.trim());
   const visible = data
-    .filter((f) => sortKey(f).includes(search))
+    .filter((f) => matchesSearch(query, f.name))
     .sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0));
   const groups: { initial: string; foods: Food[] }[] = [];
   for (const food of visible) {
@@ -144,6 +145,7 @@ export default function FoodsScreen() {
               key={chosen.id}
               food={chosen}
               onAdded={() => {
+                showSnackbar(`«${chosen.name}», añadido`);
                 setChosen(null);
                 router.back();
               }}

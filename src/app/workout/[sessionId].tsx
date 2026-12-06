@@ -849,7 +849,7 @@ function SetSheet({
         ) : null
       }>
       <AppText variant="label">{label}</AppText>
-      <Stepper value={reps} onChange={setReps} min={1} typing={false} />
+      <Stepper value={reps} onChange={setReps} min={1} />
       <Button
         size="lg"
         title="Guardar"
@@ -1145,11 +1145,11 @@ function SetView({
         }>
         <View style={{ gap: spacing.sm }}>
           <AppText variant="label">{bodyweight ? 'Lastre' : 'Peso'}</AppText>
-          <Stepper decimal value={sheetKg} onChange={setSheetKg} step={increment} format={loadText} typing={false} />
+          <Stepper decimal value={sheetKg} onChange={setSheetKg} step={increment} format={loadText} />
         </View>
         <View style={{ gap: spacing.sm }}>
           <AppText variant="label">{repsLabel}</AppText>
-          <Stepper value={sheetReps} onChange={setSheetReps} min={1} typing={false} />
+          <Stepper value={sheetReps} onChange={setSheetReps} min={1} />
         </View>
         <Button
           size="lg"
@@ -1166,7 +1166,7 @@ function SetView({
 
       <Sheet visible={sheet?.kind === 'weight'} title={bodyweight ? 'Cambiar lastre' : 'Cambiar peso'} onClose={() => setSheet(null)}>
         <Segmented options={WEIGHT_MODES} value={weightMode} onChange={setWeightMode} />
-        <Stepper big decimal value={sheetKg} onChange={setSheetKg} step={increment} format={loadText} typing={false} />
+        <Stepper big decimal value={sheetKg} onChange={setSheetKg} step={increment} format={loadText} />
         <AppText variant="caption">
           {(() => {
             if (weightMode === 'today') {

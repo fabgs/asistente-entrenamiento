@@ -48,7 +48,7 @@ function WeightPicker({ start, onSave }: { start: number; onSave: (kg: number) =
       <AppText variant="label" style={{ textAlign: 'center' }}>
         Peso en kg
       </AppText>
-      <Stepper big decimal typing={false} value={kg} onChange={setKg} step={0.1} min={20} format={(v) => formatNumber(v, 1)} />
+      <Stepper big decimal value={kg} onChange={setKg} step={0.1} min={20} format={(v) => formatNumber(v, 1)} />
       <Button size="lg" title="Guardar" disabled={kg <= 0} onPress={() => onSave(kg)} />
     </>
   );

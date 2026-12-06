@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { showActions, showDialog, showPrompt } from '@/components/Dialog';
+import { showActions, showDialog, showPrompt, showSnackbar } from '@/components/Dialog';
 import { FormRow } from '@/components/FormRow';
 import { routineCounts } from '@/components/RoutineCard';
 import { SlotRow } from '@/components/SlotRow';
@@ -166,7 +166,15 @@ export default function RoutineEditorScreen() {
         label="Ejercicios"
         right={
           slots.length > 1 ? (
-            <Button kind="text" title={ordering ? 'Hecho' : 'Ordenar'} onPress={() => setSorting(!ordering)} />
+            <Button
+              kind="text"
+              title={ordering ? 'Hecho' : 'Ordenar'}
+              onPress={() => {
+                // Each move is saved as it is made: «Hecho» only says so.
+                if (ordering) showSnackbar('Orden guardado');
+                setSorting(!ordering);
+              }}
+            />
           ) : undefined
         }>
         <ListGroup inset={ROW_ICON_INSET}>

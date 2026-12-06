@@ -9,7 +9,6 @@ import {
   hasMuscles,
   isMuscle,
   lastWorkedPerMuscle,
-  matchesExercise,
   MUSCLE_INFO,
   MUSCLE_KEYS,
   movementPattern,
@@ -161,14 +160,6 @@ describe('muscles', () => {
     expect(isMuscle('shoulders')).toBe(false);
   });
 
-  it('finds exercises by name or by muscle, without accents', () => {
-    const curl: ExerciseMuscles = { primary: ['biceps'], secondary: ['forearms'] };
-    expect(matchesExercise('biceps', 'Curl con barra Z', curl)).toBe(true);
-    expect(matchesExercise('ANTEBRA', 'Curl con barra Z', curl)).toBe(true);
-    expect(matchesExercise('curl', 'Curl con barra Z', undefined)).toBe(true);
-    expect(matchesExercise('hombro', 'Curl con barra Z', curl)).toBe(false);
-    expect(matchesExercise('  ', 'Curl con barra Z', curl)).toBe(true);
-  });
 
   it('takes the icon pattern from the first primary muscle', () => {
     expect(movementPattern(ROW)).toBe('pull');

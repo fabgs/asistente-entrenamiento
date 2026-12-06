@@ -3,7 +3,7 @@
  * `exercise_muscle.muscle`; the shoulder goes in three heads because the catalog trains them apart
  * (lateral raises, rear-delt rows). Each key notes its name in exercemus, in case it is ever imported.
  */
-import { formatNumber, normalizeForSearch } from './format';
+import { formatNumber } from './format';
 import { dateOfWeekday, localDateString, parseLocalDate } from './schedule';
 
 export const MUSCLE_KEYS = [
@@ -351,17 +351,6 @@ export const muscleWeek = (done: MuscleSets, planned: MuscleSets): MuscleWeek[] 
 /** Exercises among `exerciseIds` that have no primary muscle yet (they do not count anywhere). */
 export function withoutMuscles(exerciseIds: Iterable<number>, musclesOf: ReadonlyMap<number, ExerciseMuscles>): number[] {
   return [...new Set(exerciseIds)].filter((id) => !hasMuscles(musclesOf.get(id)));
-}
-
-/**
- * Search of the exercise pickers: by name or by any of its muscles, without minding accents or case
- * («hombro» finds the lateral raises, «biceps» the curl and the chin-ups).
- */
-export function matchesExercise(query: string, name: string, muscles: ExerciseMuscles | undefined): boolean {
-  const wanted = normalizeForSearch(query.trim());
-  if (!wanted) return true;
-  const labels = [...(muscles?.primary ?? []), ...(muscles?.secondary ?? [])].map(muscleLabel);
-  return [name, ...labels].some((text) => normalizeForSearch(text).includes(wanted));
 }
 
 /** Movement pattern of an exercise, from its first primary muscle: it picks the exercise's icon. */

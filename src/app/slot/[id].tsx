@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { showActions, showDialog } from '@/components/Dialog';
+import { showActions, showDialog, showSnackbar } from '@/components/Dialog';
 import { FormRow } from '@/components/FormRow';
 import { OpenChange } from '@/components/Recommendation';
 import {
@@ -172,6 +172,7 @@ function SlotForm({
     try {
       await save();
       leave();
+      showSnackbar('Cambios guardados');
     } finally {
       setSaving(false);
     }
@@ -214,7 +215,9 @@ function SlotForm({
     <Screen
       footer={
         <BottomBar>
-          <Button size="lg" title="Guardar" disabled={!dirty || saving} onPress={submit} style={styles.flex} />
+          {/* Never greyed out (1.8.1): just added to a routine, there is nothing to save yet, and a
+              dead «Guardar» looked as if something was missing. */}
+          <Button size="lg" title={dirty ? 'Guardar' : 'Listo'} disabled={saving} onPress={dirty ? submit : leave} style={styles.flex} />
         </BottomBar>
       }>
       <Stack.Screen

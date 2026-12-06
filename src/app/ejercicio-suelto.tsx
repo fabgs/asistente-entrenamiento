@@ -8,7 +8,7 @@ import { listExercises, type Exercise } from '@/db/repositories/exercises';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
 import { looseSlotFor } from '@/db/repositories/routines';
 import { addLooseExercise, getActiveSession, getSession, listSets, openNextSet, sessionSlots, startLooseSession } from '@/db/repositories/sessions';
-import { matchesExercise } from '@/domain/muscles';
+import { searchExercises } from '@/domain/exerciseSearch';
 import { useDb, useLoader } from '@/hooks/data';
 
 
@@ -49,8 +49,11 @@ export default function LooseExerciseScreen() {
   }
 
   const wanted = query.trim();
-  const visible = data.exercises
-    .filter((e) => !data.taken.has(e.id) && matchesExercise(wanted, e.name, data.muscles.get(e.id)));
+  const visible = searchExercises(
+    wanted,
+    data.exercises.filter((e) => !data.taken.has(e.id)),
+    data.muscles,
+  );
 
   const pick = (exercise: Exercise) =>
     run(async () => {

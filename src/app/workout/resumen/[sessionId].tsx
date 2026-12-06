@@ -396,13 +396,12 @@ export default function SummaryScreen() {
         }>
         <View style={{ gap: spacing.sm }}>
           <AppText variant="label">Repeticiones</AppText>
-          <Stepper value={sheetReps} onChange={setSheetReps} min={1} typing={false} />
+          <Stepper value={sheetReps} onChange={setSheetReps} min={1} />
         </View>
         <View style={{ gap: spacing.sm }}>
           <AppText variant="label">{sheet && isBodyweight(sheet.slot) ? 'Lastre' : 'Peso'}</AppText>
           <Stepper
             decimal
-            typing={false}
             value={sheetKg}
             onChange={setSheetKg}
             step={sheet ? (sheet.slot.incrementKg ?? sheet.slot.exerciseIncrementKg ?? data.defaultIncrement) : 2.5}
@@ -421,6 +420,7 @@ export default function SummaryScreen() {
             const newWeight = isBodyweight(slot) && sheetKg === 0 ? null : sheetKg;
             if (newWeight !== set.weightKg) await updateSetWeight(db, set.id, newWeight);
             afterEdit();
+            showSnackbar('Serie corregida');
           }}
         />
       </Sheet>

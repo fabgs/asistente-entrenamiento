@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { showActions, showDialog } from '@/components/Dialog';
+import { showActions, showDialog, showSnackbar } from '@/components/Dialog';
 import {
   AppText,
   BottomBar,
@@ -127,7 +127,9 @@ function FoodForm({ food, isNew }: { food: Food; isNew: boolean }) {
 
   const save = async () => {
     setError(null);
-    if (await persist()) leave();
+    if (!(await persist())) return;
+    leave();
+    showSnackbar('Alimento guardado');
   };
 
   const remove = () =>

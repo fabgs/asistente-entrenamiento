@@ -172,7 +172,9 @@ function ActivityForm({
   const submit = async () => {
     setSaving(true);
     try {
-      if (await save()) leave();
+      if (!(await save())) return;
+      leave();
+      showSnackbar(activity ? 'Actividad guardada' : 'Actividad añadida');
     } finally {
       setSaving(false);
     }

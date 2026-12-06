@@ -1,7 +1,7 @@
 import { router, useNavigation, type Href } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { showDialog } from '@/components/Dialog';
+import { showDialog, showSnackbar } from '@/components/Dialog';
 import { RoutineCard } from '@/components/RoutineCard';
 import { Sheet } from '@/components/Sheet';
 import {
@@ -224,12 +224,25 @@ export default function TodayScreen() {
     router.push(`/cardio-sesion/${sessionId}`);
   };
 
+  /** Ticked off without recording it; it says so (1.8.1: the sheet just closed and nobody knew). */
+  const tickCardio = async (activity: CardioActivity) => {
+    const date = data.date;
+    await setCardioDone(db, date, activity, true);
+    reload();
+    showSnackbar(`«${activity.name}», hecho`, {
+      label: 'Deshacer',
+      onPress: async () => {
+        await setCardioDone(db, date, activity, false);
+        reload();
+      },
+    });
+  };
+
   /** The circle of a row of the pool: done without recording it, whatever way it is recorded (1.5.0). */
   const markCardio = (activity: CardioActivity) =>
     run(async () => {
       setSheet(null);
-      await setCardioDone(db, data.date, activity, true);
-      reload();
+      await tickCardio(activity);
     })();
 
   /** A cardio of the pool: checked off at once, or started like today's (again, if it was done today). */
@@ -237,8 +250,7 @@ export default function TodayScreen() {
     run(async () => {
       setSheet(null);
       if (activity.tracking === 'check') {
-        await setCardioDone(db, data.date, activity, true);
-        reload();
+        await tickCardio(activity);
       } else {
         await beginCardio(activity);
       }

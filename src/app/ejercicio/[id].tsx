@@ -198,6 +198,7 @@ function ExerciseForm({
       leave();
       // Picked for a routine: straight into its settings, leaving the picker behind.
       if (typeof saved === 'number') router.replace(`/slot/${saved}`);
+      showSnackbar(typeof saved === 'number' ? 'Ejercicio creado y añadido a la rutina' : isNew ? 'Ejercicio creado' : 'Ejercicio guardado');
     } finally {
       setSaving(false);
     }

@@ -449,8 +449,39 @@ export function Value({
 }
 
 /**
+ * Holding «+» or «−» repeats it (1.8.1): one by one at first, then fast, so that 2 kg in steps of
+ * 0,1 are not twenty taps. The props go on the button, next to its `onPress`.
+ */
+function useHoldRepeat(action: () => void) {
+  const latest = useRef(action);
+  useEffect(() => {
+    latest.current = action;
+  });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hold] = useState(() => {
+    const stop = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+    const start = () => {
+      let done = 0;
+      const tick = () => {
+        latest.current();
+        done += 1;
+        timer.current = setTimeout(tick, done < 8 ? 120 : 50);
+      };
+      stop();
+      tick();
+    };
+    return { onLongPress: start, onPressOut: stop, delayLongPress: 350 };
+  });
+  useEffect(() => hold.onPressOut, [hold]);
+  return hold;
+}
+
+/**
  * Big − value + control, usable with sweaty hands. Tapping the value opens the keyboard to type it
- * (not inside sheets: `typing={false}`); every valid keystroke is applied at once.
+ * (also inside sheets since 1.8.1); every valid keystroke is applied at once. Holding a button repeats it.
  */
 export function Stepper({
   value,
@@ -488,6 +519,8 @@ export function Stepper({
     if (parsed !== null) set(parsed);
   };
   const valueStyle = big ? styles.stepperValueBig : styles.stepperValue;
+  const holdLess = useHoldRepeat(() => change(-step));
+  const holdMore = useHoldRepeat(() => change(step));
 
   return (
     <View style={styles.stepper}>
@@ -495,6 +528,7 @@ export function Stepper({
         style={[styles.stepperButton, big && styles.stepperButtonBig]}
         android_ripple={{ color: colors.ripple }}
         onPress={() => change(-step)}
+        {...holdLess}
         accessibilityRole="button"
         accessibilityLabel="Menos">
         <Icon name="minus" size={big ? 36 : 28} />
@@ -528,6 +562,7 @@ export function Stepper({
         style={[styles.stepperButton, big && styles.stepperButtonBig]}
         android_ripple={{ color: colors.ripple }}
         onPress={() => change(step)}
+        {...holdMore}
         accessibilityRole="button"
         accessibilityLabel="Más">
         <Icon name="plus" size={big ? 36 : 28} />
@@ -1132,6 +1167,7 @@ export function NumberRow({
   min = 0,
   max = Infinity,
   format = String,
+  decimal = false,
 }: {
   label: string;
   value: number;
@@ -1140,24 +1176,55 @@ export function NumberRow({
   min?: number;
   max?: number;
   format?: (value: number) => string;
+  /** The keyboard to type it with: with a decimal comma, or only digits. */
+  decimal?: boolean;
 }) {
+  // Typed (1.8.1): tapping the figure opens the keyboard, as in the Stepper; what is typed is applied
+  // at once, within the limits.
+  const [typed, setTyped] = useState<string | null>(null);
+  const set = (next: number) => onChange(Math.min(max, Math.max(min, Math.round(next * 100) / 100)));
   const change = (next: number) => {
     Haptics.selectionAsync();
-    onChange(Math.min(max, Math.max(min, Math.round(next * 100) / 100)));
+    setTyped(null);
+    set(next);
   };
+  const typeText = (text: string) => {
+    setTyped(text);
+    const parsed = parseDecimal(text);
+    if (parsed !== null) set(decimal ? parsed : Math.round(parsed));
+  };
+  const holdLess = useHoldRepeat(() => change(value - step));
+  const holdMore = useHoldRepeat(() => change(value + step));
   return (
     <View style={styles.numberRow}>
       {/* One line: on narrow screens the label shrinks instead of breaking a word. */}
       <AppText style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
         {label}
       </AppText>
-      <Pressable style={styles.miniButton} onPress={() => change(value - step)} hitSlop={4} accessibilityLabel={`Menos ${label}`}>
+      <Pressable style={styles.miniButton} onPress={() => change(value - step)} {...holdLess} hitSlop={4} accessibilityLabel={`Menos ${label}`}>
         <Icon name="minus" size={20} />
       </Pressable>
-      <Text style={styles.miniValue} maxFontSizeMultiplier={1.15}>
-        {format(value)}
-      </Text>
-      <Pressable style={styles.miniButton} onPress={() => change(value + step)} hitSlop={4} accessibilityLabel={`Más ${label}`}>
+      {typed !== null ? (
+        <TextInput
+          autoFocus
+          selectTextOnFocus
+          value={typed}
+          onChangeText={typeText}
+          onBlur={() => setTyped(null)}
+          onSubmitEditing={() => setTyped(null)}
+          keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+          returnKeyType="done"
+          maxFontSizeMultiplier={1.15}
+          style={[styles.miniValue, styles.miniInput]}
+        />
+      ) : (
+        <Pressable onPress={() => setTyped(formatNumber(value))} hitSlop={6} accessibilityRole="button" accessibilityHint="Toca para escribir el valor">
+          <Text style={styles.miniValue} maxFontSizeMultiplier={1.15}>
+            {format(value)}
+          </Text>
+        </Pressable>
+      )}
+      <Pressable style={styles.miniButton} onPress={() => change(value + step)} {...holdMore} hitSlop={4} accessibilityLabel={`Más ${label}`}>
         <Icon name="plus" size={20} />
       </Pressable>
     </View>
@@ -1447,6 +1514,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   miniValue: { color: colors.text, ...type.metricSm, minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  miniInput: { padding: 0, borderBottomWidth: 2, borderBottomColor: colors.primary },
   input: {
     flexDirection: 'row',
     alignItems: 'center',

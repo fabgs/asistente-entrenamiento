@@ -1,5 +1,6 @@
 import { DEFAULT_PLANS, type CardioPlan, type CardioTracking, type PlanKind } from './cardioPlan';
 import { normalizeForSearch } from './format';
+import { parseSearch, searchRank, type SearchSynonyms } from './search';
 import { DEFAULT_SPRINT_PLAN, type SprintPlan } from './sprint';
 
 /**
@@ -72,15 +73,80 @@ export function presetTrackingLabel(preset: CardioPreset): string {
 }
 
 /**
- * The presets a search finds, by name or by how they are recorded, without minding accents; all when
- * empty. Without the archived ones (`hidden`, their names), or only those with `archived`.
+ * Other names of the activities (1.8.1): «natación» found nothing, and the testers ended up adding
+ * a second «Nadar» by hand. Keys as typed, without accents and in the singular.
+ */
+export const CARDIO_SYNONYMS: SearchSynonyms = new Map(
+  Object.entries({
+    natacion: 'nadar',
+    nado: 'nadar',
+    piscina: 'nadar',
+    bicicleta: 'bici',
+    ciclismo: 'bici',
+    cycling: 'bici',
+    mtb: 'bici montaña',
+    btt: 'bici montaña',
+    running: 'correr',
+    footing: 'correr',
+    jogging: 'correr',
+    trotar: 'correr',
+    carrera: 'correr',
+    trail: 'correr montaña',
+    andar: 'caminar',
+    pasear: 'caminar',
+    paseo: 'caminar',
+    caminata: 'caminar',
+    trekking: 'senderismo',
+    hiking: 'senderismo',
+    excursion: 'senderismo',
+    'nordic walking': 'marcha nordica',
+    patinaje: 'patinar',
+    cuerda: 'comba',
+    'jumping jack': 'saltos tijera',
+    tapiz: 'cinta',
+    stepper: 'escaladora',
+    escalera: 'escaladora',
+    'ciclo indoor': 'spinning',
+    assault: 'air bike',
+    tabata: 'hiit',
+    crossfit: 'hiit',
+    intervalo: 'hiit',
+    paddle: 'padel',
+    basket: 'baloncesto',
+    basquet: 'baloncesto',
+    karate: 'artes marciales',
+    judo: 'artes marciales',
+    taekwondo: 'artes marciales',
+    mma: 'artes marciales',
+    'jiu jitsu': 'artes marciales',
+    zumba: 'baile',
+    danza: 'baile',
+    bailar: 'baile',
+    stretching: 'estiramientos',
+    estirar: 'estiramientos',
+    ski: 'esqui',
+    snowboard: 'esqui',
+    kayak: 'piragüismo',
+    canoa: 'piragüismo',
+    piragua: 'piragüismo',
+    boulder: 'escalada',
+    rocodromo: 'escalada',
+  }),
+);
+
+/**
+ * The presets a search finds, by name or by how they are recorded, word by word and with their other
+ * names (`search.ts`); those found by name first. All when empty. Without the archived ones
+ * (`hidden`, their names), or only those with `archived`.
  */
 export function searchCardioCatalog(query: string, hidden: readonly string[] = [], archived = false): CardioPreset[] {
-  const wanted = normalizeForSearch(query.trim());
+  const search = parseSearch(query, CARDIO_SYNONYMS);
   const out = new Set(hidden);
-  return CARDIO_CATALOG.filter(
-    (p) => out.has(p.name) === archived && (!wanted || normalizeForSearch(`${p.name} ${presetTrackingLabel(p)}`).includes(wanted)),
-  );
+  return CARDIO_CATALOG.filter((p) => out.has(p.name) === archived)
+    .map((preset) => ({ preset, rank: searchRank(search, [[preset.name], [presetTrackingLabel(preset)]]) }))
+    .filter((r): r is { preset: CardioPreset; rank: number } => r.rank !== null)
+    .sort((a, b) => a.rank - b.rank)
+    .map((r) => r.preset);
 }
 
 /** The archived presets as they are stored: names of the catalog, each once, in its order. Anything else is dropped. */

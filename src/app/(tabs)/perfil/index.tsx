@@ -128,6 +128,7 @@ function ProfileBody({
     setSheet(null);
     await logWeight(db, date, kg);
     await onWeightsChanged();
+    showSnackbar(`Peso guardado: ${formatNumber(kg, 1)}${NBSP}kg`);
   };
 
   const removeWeight = async (entry: WeightEntry) => {

@@ -57,6 +57,7 @@ export default function WeightsScreen() {
     setEditing(null);
     await logWeight(db, editing.date, kg);
     await refresh();
+    showSnackbar('Pesaje guardado');
   };
 
   const remove = async (entry: WeightEntry) => {

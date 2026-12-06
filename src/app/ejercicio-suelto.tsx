@@ -1,21 +1,16 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { showDialog } from '@/components/Dialog';
+import { ExerciseList, sortByName } from '@/components/ExerciseList';
 import { SearchField } from '@/components/SearchField';
-import { Card, Divider, EmptyState, ExerciseIcon, ListRow, Loading, Screen, useBusy } from '@/components/ui';
+import { EmptyState, Loading, useBusy } from '@/components/ui';
 import { listExercises, type Exercise } from '@/db/repositories/exercises';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
 import { looseSlotFor } from '@/db/repositories/routines';
 import { addLooseExercise, getActiveSession, getSession, listSets, openNextSet, sessionSlots, startLooseSession } from '@/db/repositories/sessions';
-import { normalizeForSearch } from '@/domain/format';
-import { matchesExercise, muscleLabel } from '@/domain/muscles';
+import { matchesExercise } from '@/domain/muscles';
 import { useDb, useLoader } from '@/hooks/data';
 
-/** Alphabetical without minding accents, as in the catalog. */
-const byName = (a: Exercise, b: Exercise) => {
-  const [x, y] = [normalizeForSearch(a.name), normalizeForSearch(b.name)];
-  return x < y ? -1 : x > y ? 1 : 0;
-};
 
 /**
  * Picks any exercise of the catalog to do on its own (PLAN.md §6.4, «Ejercicio suelto»). One in a
@@ -40,7 +35,7 @@ export default function LooseExerciseScreen() {
         ofRoutine = session.routineId !== null;
       }
     }
-    return { exercises: await listExercises(db), taken: new Set(taken), ofRoutine, muscles: await allExerciseMuscles(db) };
+    return { exercises: sortByName(await listExercises(db)), taken: new Set(taken), ofRoutine, muscles: await allExerciseMuscles(db) };
   });
 
   const title = sessionId === null ? 'Ejercicio suelto' : data?.ofRoutine ? 'Solo para hoy' : 'Añadir otro ejercicio';
@@ -55,8 +50,7 @@ export default function LooseExerciseScreen() {
 
   const wanted = query.trim();
   const visible = data.exercises
-    .filter((e) => !data.taken.has(e.id) && matchesExercise(wanted, e.name, data.muscles.get(e.id)))
-    .sort(byName);
+    .filter((e) => !data.taken.has(e.id) && matchesExercise(wanted, e.name, data.muscles.get(e.id)));
 
   const pick = (exercise: Exercise) =>
     run(async () => {
@@ -86,33 +80,21 @@ export default function LooseExerciseScreen() {
     })();
 
   return (
-    <Screen>
+    <>
       <Stack.Screen options={{ title }} />
-      <SearchField value={query} onChangeText={setQuery} />
-      {visible.length === 0 ? (
-        wanted ? (
-          <EmptyState icon="magnify" title="Ningún ejercicio coincide" />
-        ) : (
-          <EmptyState icon="dumbbell" title="No quedan ejercicios" text="Todos los del catálogo ya están en este entreno." />
-        )
-      ) : (
-        <Card flush>
-          {visible.map((exercise, i) => {
-            const muscles = data.muscles.get(exercise.id);
-            return (
-              <Fragment key={exercise.id}>
-                {i > 0 ? <Divider inset={72} /> : null}
-                <ListRow
-                  onPress={() => pick(exercise)}
-                  left={<ExerciseIcon muscles={muscles} />}
-                  title={exercise.name}
-                  subtitle={muscles?.primary.length ? muscles.primary.map(muscleLabel).join(', ') : 'Sin músculos'}
-                />
-              </Fragment>
-            );
-          })}
-        </Card>
-      )}
-    </Screen>
+      <ExerciseList
+        exercises={visible}
+        muscles={data.muscles}
+        onPress={pick}
+        header={<SearchField value={query} onChangeText={setQuery} />}
+        empty={
+          wanted ? (
+            <EmptyState icon="magnify" title="Ningún ejercicio coincide" />
+          ) : (
+            <EmptyState icon="dumbbell" title="No quedan ejercicios" text="Todos los del catálogo ya están en este entreno." />
+          )
+        }
+      />
+    </>
   );
 }

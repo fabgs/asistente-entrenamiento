@@ -75,10 +75,11 @@ const PLAN_KINDS: { value: PlanKind; label: string }[] = [
 
 /**
  * An activity of the weekly cardio (`id`), or a new one (`id = nueva`, `dia` = ISO weekday, or `sin`
- * for one of no day, 1.5.0): nothing is saved until «Añadir» (D29).
+ * for one of no day, 1.5.0): nothing is saved until «Añadir» (D29). A new one comes from the cardio
+ * catalog (1.8.0), for an activity that is not in it; `nombre` is what was searched there.
  */
 export default function ActivityScreen() {
-  const { id, dia } = useLocalSearchParams<{ id: string; dia?: string }>();
+  const { id, dia, nombre } = useLocalSearchParams<{ id: string; dia?: string; nombre?: string }>();
   const isNew = id === 'nueva';
   const { data } = useLoader(async (db) => ({ activity: isNew ? null : await getCardio(db, Number(id)) }));
 
@@ -99,7 +100,7 @@ export default function ActivityScreen() {
   }
   // Null is «sin día»: its own, not a day left out (a new one without `dia` goes to Monday, as before).
   const weekday = data.activity ? data.activity.weekday : dia === NO_DAY_PARAM ? null : (ISO_WEEKDAYS.find((d) => String(d) === dia) ?? 1);
-  return <ActivityForm key={id} activity={data.activity} weekday={weekday} />;
+  return <ActivityForm key={id} activity={data.activity} weekday={weekday} initialName={isNew ? (nombre ?? '') : ''} />;
 }
 
 /** Metres of the straight as typed: a whole number in range, null when empty, NaN when it is neither. */
@@ -110,9 +111,17 @@ function parseStraight(text: string): number | null {
   return Number.isInteger(metres) && metres >= STRAIGHT_RANGE_M[0] && metres <= STRAIGHT_RANGE_M[1] ? metres : NaN;
 }
 
-function ActivityForm({ activity, weekday }: { activity: CardioActivity | null; weekday: IsoWeekday | null }) {
+function ActivityForm({
+  activity,
+  weekday,
+  initialName,
+}: {
+  activity: CardioActivity | null;
+  weekday: IsoWeekday | null;
+  initialName: string;
+}) {
   const db = useDb();
-  const [name, setName] = useState(activity?.name ?? '');
+  const [name, setName] = useState(activity?.name ?? initialName);
   const [target, setTarget] = useState(activity?.target ?? '');
   const [intensity, setIntensity] = useState(activity?.intensity ?? '');
   const [notes, setNotes] = useState(activity?.notes ?? '');

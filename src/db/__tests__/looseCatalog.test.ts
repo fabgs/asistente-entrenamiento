@@ -47,7 +47,7 @@ describe('loose exercise from the catalog', () => {
     const session = (await startLooseSession(db, first, NOW))!;
     await logSet(db, session, { ...slot, weightKg: 40 }, 10, T0 + 1);
     await finishSession(db, session, toProgressionSettings(await getSettings(db)), T0 + 1000);
-    const other = await createExercise(db, { name: 'Jalón al pecho', type: 'external', equipment: null, incrementKg: null, notes: null, pair: false });
+    const other = await createExercise(db, { name: 'Jalón propio', type: 'external', equipment: null, incrementKg: null, notes: null, pair: false });
     const jalon = (await getSlot(db, await looseSlotFor(db, { id: other, type: 'external' })))!;
     expect(jalon.routineId).toBe(slot.routineId);
     expect(jalon.weightKg).toBe(0);
@@ -104,7 +104,7 @@ describe('exercise unit', () => {
     const slot = (await listSlots(db, (await listRoutines(db))[0].id)).find((s) => s.exerciseId === remo.id)!;
     await updateSlotPrescription(db, slot.id, { ...slot, unit: 'seconds' });
     expect(await exerciseUnit(db, remo.id)).toBe('seconds');
-    const id = await createExercise(db, { name: 'Plancha', type: 'bodyweight', equipment: null, incrementKg: null, notes: null, pair: false });
+    const id = await createExercise(db, { name: 'Plancha propia', type: 'bodyweight', equipment: null, incrementKg: null, notes: null, pair: false });
     expect(await exerciseUnit(db, id)).toBe('reps');
   });
 });

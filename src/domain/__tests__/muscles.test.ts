@@ -87,7 +87,7 @@ describe('muscles', () => {
       setsPerMuscle([{ exerciseId: 1, sets: 6 }], musclesOf),
     );
     expect(week.find((w) => w.muscle === 'biceps')).toEqual({ muscle: 'biceps', done: 1, planned: 3 });
-    expect(week).toHaveLength(18);
+    expect(week).toHaveLength(19);
     expect(
       totalSets([
         { exerciseId: 1, sets: 3 },
@@ -152,7 +152,7 @@ describe('muscles', () => {
       musclesFromRows([
         { muscle: 'glutes', role: 'secondary' },
         { muscle: 'quads', role: 'primary' },
-        { muscle: 'neck', role: 'secondary' },
+        { muscle: 'hip_flexors', role: 'secondary' },
         { muscle: 'quads', role: 'secondary' },
         { muscle: 'adductors', role: 'secondary' },
       ]),
@@ -189,7 +189,7 @@ describe('muscles', () => {
   });
 
   it('names every muscle in Spanish and in one of the six groups', () => {
-    expect(MUSCLE_KEYS).toHaveLength(18);
+    expect(MUSCLE_KEYS).toHaveLength(19);
     for (const m of MUSCLE_KEYS) expect(MUSCLE_INFO[m].label).toMatch(/^[A-ZÁÉÍÓÚ]/);
   });
 });
@@ -218,14 +218,14 @@ describe('«Últimos días»', () => {
       { muscle: 'triceps', role: 'secondary', date: '2026-11-08' },
       { muscle: 'lats', role: 'primary', date: '2026-11-06' },
       { muscle: 'forearms', role: 'secondary', date: '2026-11-02' },
-      { muscle: 'neck', role: 'primary', date: '2026-11-09' },
+      { muscle: 'hip_flexors', role: 'primary', date: '2026-11-09' },
     ]);
     expect(last.chest).toEqual({ date: '2026-11-08', secondaryOnly: true });
     expect(last.triceps).toEqual({ date: '2026-11-08', secondaryOnly: false });
     expect(last.lats).toEqual({ date: '2026-11-06', secondaryOnly: false });
     expect(last.forearms).toEqual({ date: '2026-11-02', secondaryOnly: true });
     expect(last.quads).toBeUndefined();
-    expect(Object.keys(last)).not.toContain('neck');
+    expect(Object.keys(last)).not.toContain('hip_flexors');
 
     const levels = recencyLevels(last, '2026-11-09');
     expect([levels.chest, levels.lats, levels.forearms, levels.quads]).toEqual([3, 1, 0, 0]);

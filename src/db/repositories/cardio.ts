@@ -1,3 +1,4 @@
+import { parseHiddenPresets, setPresetHidden } from '@/domain/cardioCatalog';
 import { parsePlan, type CardioPlan, type CardioTracking } from '@/domain/cardioPlan';
 import { parseSprintPlan, type SprintPlan } from '@/domain/sprint';
 import type { IsoWeekday } from '@/domain/types';
@@ -173,6 +174,18 @@ export function sameCardioFields(a: Required<CardioFields>, b: Required<CardioFi
 }
 
 /** Hides the activity; days already marked as done keep their log. */
+/** The activities of the cardio catalog the user archived (1.8.0): their names, in the settings so that they go in the backup. */
+export async function hiddenCardioPresets(db: Db): Promise<string[]> {
+  const row = await db.getFirstAsync<{ hidden: string }>('SELECT cardio_hidden AS hidden FROM settings WHERE id = 1');
+  return parseHiddenPresets(row?.hidden);
+}
+
+/** Archives a preset of the cardio catalog, or brings it back. */
+export async function setCardioPresetHidden(db: Db, name: string, hidden: boolean): Promise<void> {
+  const next = setPresetHidden(await hiddenCardioPresets(db), name, hidden);
+  await db.runAsync('UPDATE settings SET cardio_hidden = ? WHERE id = 1', JSON.stringify(next));
+}
+
 export async function archiveCardio(db: Db, id: number): Promise<void> {
   await db.runAsync('UPDATE cardio_activity SET archived = 1 WHERE id = ?', id);
 }

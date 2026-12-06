@@ -20,6 +20,7 @@ const REGIONS: Record<BodySide, Partial<Record<Slug, Muscle[]>>> = {
     triceps: ['triceps'],
     forearm: ['forearms'],
     trapezius: ['traps'],
+    neck: ['neck'],
     abs: ['abs'],
     obliques: ['obliques'],
     quadriceps: ['quads'],
@@ -28,6 +29,7 @@ const REGIONS: Record<BodySide, Partial<Record<Slug, Muscle[]>>> = {
   },
   back: {
     trapezius: ['traps'],
+    neck: ['neck'],
     deltoids: ['rear_delts'],
     'upper-back': ['lats', 'upper_back'],
     'lower-back': ['lower_back'],
@@ -41,7 +43,7 @@ const REGIONS: Record<BodySide, Partial<Record<Slug, Muscle[]>>> = {
 };
 
 /** Parts that are not muscles: drawn as plain body. Each part brings its own grey, so all are painted. */
-const PLAIN: Slug[] = ['head', 'hair', 'neck', 'hands', 'knees', 'tibialis', 'ankles', 'feet'];
+const PLAIN: Slug[] = ['head', 'hair', 'hands', 'knees', 'tibialis', 'ankles', 'feet'];
 
 /** The ramp of the map, from nothing to the most (theme.ts). */
 export const HEAT = [colors.heat0, colors.heat1, colors.heat2, colors.heat3, colors.heat4] as const;

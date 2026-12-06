@@ -2,14 +2,15 @@
 # Lo lee scripts/build_exercise_catalog.py, que escribe data/seed/exercise-catalog.json.
 #
 # Cada línea: nombre en exercemus | nombre en la app | músculos | opciones
-#   - Músculos: una plantilla de TEMPLATES (en el script) o «=primarios/secundarios» con las 18 claves propias.
+#   - Músculos: una plantilla de TEMPLATES (en el script) o «=primarios/secundarios» con las 19 claves propias.
 #     No se copian los de exercemus (son más gruesos: un solo «hombros», y casi todo lleva gemelo de
 #     secundario); el script avisa donde el grupo del primario no coincide con el suyo.
 #   - Opciones: «1» = una sola mancuerna (sin ella, dos: el peso es el de cada una); «bw» = peso corporal
 #     (+ lastre); «eq:Texto» = el material, cuando no vale el de exercemus.
 #   - Un «+» como nombre de exercemus: el ejercicio no viene de la base, es propio (lleva siempre «eq:»).
-# Lo que no está aquí no entra: variantes de powerlifting (cadenas, gomas en la barra, tablas), duplicados
-# entre sí o de los 22 del catálogo de siempre, los de cuello (no hay músculo para ellos) y rarezas.
+# Entran todos los de fuerza y halterofilia menos los duplicados (el mismo ejercicio con otro nombre, entre
+# sí o con los 22 del catálogo de siempre: la lista, al final) y el único con licencia propia. Arriba, la
+# primera selección; desde «El resto de exercemus», lo que al principio se dejó fuera.
 
 # --- Gomas
 Band Pull Apart | Pull apart con goma | rearfly
@@ -79,7 +80,7 @@ Barbell Step Ups | Subidas al cajón con barra | legs
 Barbell Deadlift | Peso muerto con barra | dl
 Deficit Deadlift | Peso muerto con déficit | dl
 Rack Pulls | Rack pull | dl
-Sumo Deadlift | Peso muerto sumo | =glutes,hamstrings/quads,adductors,lower_back,traps
+Sumo Deadlift | Peso muerto sumo | sumo
 Stiff-Legged Barbell Deadlift | Peso muerto piernas rígidas con barra | rdl
 Good Morning | Buenos días con barra | gm
 Seated Good Mornings | Buenos días sentado con barra | hyper
@@ -275,7 +276,7 @@ Kettlebell One-Legged Deadlift | Peso muerto a una pierna con kettlebell | rdl
 Kettlebell Sumo High Pull | Tirón alto sumo con kettlebell | =glutes,traps/quads,adductors,side_delts
 One-Arm Kettlebell Clean | Cargada con kettlebell a una mano | swing
 Two-Arm Kettlebell Clean | Cargada con dos kettlebells | swing
-One-Arm Kettlebell Snatch | Arrancada con kettlebell a una mano | =glutes,hamstrings,front_delts/lower_back,traps
+One-Arm Kettlebell Snatch | Arrancada con kettlebell a una mano | kbsnatch
 One-Arm Kettlebell Clean and Jerk | Dos tiempos con kettlebell a una mano | cj
 One-Arm Kettlebell Push Press | Push press con kettlebell a una mano | pushpress
 Kettlebell Thruster | Thruster con kettlebell | thruster
@@ -357,3 +358,326 @@ One-Arm Medicine Ball Slam | Lanzamiento de balón medicinal al suelo | =abs,lat
 + | Dragon flag | abs | bw eq:peso_corporal
 + | L-sit | abs | bw eq:peso_corporal
 + | Elevaciones laterales en máquina | latraise | eq:Máquina
+
+# ===== El resto de exercemus (2026-12-06, pedido del usuario: «que la app la pueda usar cualquiera») =====
+
+# --- Cuello (el músculo 19, 1.8.0)
+Isometric Neck Exercise - Front And Back | Isométrico de cuello adelante y atrás | neck
+Isometric Neck Exercise - Sides | Isométrico de cuello lateral | neck
+Lying Face Down Plate Neck Resistance | Extensión de cuello tumbado con disco | neck | eq:Disco
+Lying Face Up Plate Neck Resistance | Flexión de cuello tumbado con disco | neck | eq:Disco
+Seated Head Harness Neck Resistance | Extensión de cuello con arnés | neck | eq:Arnés de cuello
+
+# --- Gomas
+Back Flyes - With Bands | Aperturas posteriores con goma | rearfly
+Band Bench Press | Press de banca con goma | bench
+Band Good Morning (Pull Through) | Pull through con goma | =glutes,hamstrings/lower_back
+Band Skullcrusher | Rompecráneos con goma | tri
+Calf Raises - With Bands | Gemelos con goma | calf
+Hip Flexion with Band | Flexión de cadera con goma | =quads/abs
+Hip Lift with Band | Elevación de cadera con goma | thrust
+Internal Rotation with Band | Rotación interna con goma | =front_delts/
+Weighted Sit-Ups - With Bands | Sit-up con goma | abs | eq:Goma
+
+# --- Barra
+Anti-Gravity Press | Press antigravedad con barra | ohp
+Barbell Incline Shoulder Raise | Elevación de hombros con barra en banco inclinado | =front_delts/chest
+Straight Raises on Incline Bench | Elevaciones rectas en banco inclinado con barra | frontraise
+Front Raise And Pullover | Elevación frontal y pullover con barra | =chest/lats,front_delts,triceps
+Wide-Grip Decline Barbell Bench Press | Press declinado agarre ancho | bench
+Wide-Grip Decline Barbell Pullover | Pullover declinado con barra agarre ancho | pullover
+One Arm Floor Press | Floor press a una mano con barra | bench
+Pin Presses | Press de banca desde soportes | cgbench
+Board Press | Press de banca con tablas | cgbench
+Barbell Bench Press with Chains | Press de banca con cadenas | bench
+Floor Press with Chains | Floor press con cadenas | bench
+Reverse Band Bench Press | Press de banca con gomas inversas | bench
+Decline Close-Grip Bench To Skull Crusher | Press cerrado declinado a rompecráneos | cgbench
+Landmine Linear Jammer | Empuje landmine a dos manos | =front_delts,quads/chest,triceps
+Push Press - Behind the Neck | Push press tras nuca | pushpress
+Lying Cambered Barbell Row | Remo tumbado en banco con barra curvada | row
+Straight Bar Bench Mid Rows | Remo tumbado en banco con barra recta | row
+Barbell Curls Lying Against An Incline | Curl con barra tumbado en banco inclinado | curl
+Lying High Bench Barbell Curl | Curl con barra tumbado en banco alto | curl
+Seated Close-Grip Concentration Barbell Curl | Curl concentrado sentado con barra | curl
+Close-Grip EZ Bar Curl | Curl con barra Z agarre cerrado | curl | eq:barra_z
+Finger Curls | Curl de dedos con barra | wrist
+Wrist Rotations with Straight Bar | Rotaciones de muñeca con barra | wrist
+Olympic Squat | Sentadilla olímpica (barra alta) | squat
+Narrow Stance Squats | Sentadilla con barra con pies juntos | squat
+Speed Squats | Sentadilla de velocidad | squat
+Speed Box Squat | Sentadilla al cajón de velocidad | squat
+Box Squat with Bands | Sentadilla al cajón con gomas | squat
+Box Squat with Chains | Sentadilla al cajón con cadenas | squat
+Reverse Band Box Squat | Sentadilla al cajón con gomas inversas | squat
+Squat with Bands | Sentadilla con barra y gomas | squat
+Squat with Chains | Sentadilla con cadenas | squat
+Reverse Band Power Squat | Sentadilla con gomas inversas | squat
+Squat with Plate Movers | Sentadilla moviendo discos | squat
+Front Barbell Squat To A Bench | Sentadilla frontal al cajón | fsquat
+Frankenstein Squat | Sentadilla Frankenstein | fsquat
+Barbell Side Split Squat | Sentadilla lateral con barra | =quads,glutes,adductors/
+Kneeling Squat | Sentadilla de rodillas con barra | =glutes/hamstrings,lower_back
+Kneeling Jump Squat | Sentadilla con salto desde rodillas | =quads,glutes/hamstrings
+Deadlift with Bands | Peso muerto con gomas | dl
+Deadlift with Chains | Peso muerto con cadenas | dl
+Reverse Band Deadlift | Peso muerto con gomas inversas | dl
+Rack Pull with Bands | Rack pull con gomas | dl
+One-Arm Side Deadlift | Peso muerto lateral a una mano | dl
+Sumo Deadlift with Bands | Peso muerto sumo con gomas | sumo
+Sumo Deadlift with Chains | Peso muerto sumo con cadenas | sumo
+Reverse Band Sumo Deadlift | Peso muerto sumo con gomas inversas | sumo
+Romanian Deadlift from Deficit | Peso muerto rumano con déficit | rdl
+Wide Stance Stiff Legs | Peso muerto piernas rígidas con pies separados | rdl
+Good Morning off Pins | Buenos días desde soportes | gm
+Hanging Bar Good Morning | Buenos días con barra colgada | gm
+Stiff Leg Barbell Good Morning | Buenos días con piernas rígidas | gm
+Rocking Standing Calf Raise | Gemelos de pie con balanceo con barra | calf
+Barbell Ab Rollout | Rueda abdominal con barra | abs | bw
+Barbell Ab Rollout - On Knees | Rueda abdominal con barra de rodillas | abs | bw
+Barbell Rollout from Bench | Rueda abdominal con barra desde banco | abs | bw
+Seated Barbell Twist | Giros sentado con barra | obl
+Press Sit-Up | Sit-up con press de barra | =abs/chest,front_delts,triceps
+Car Drivers | Volante con disco | =front_delts/forearms | eq:Disco
+
+# --- Halterofilia
+Clean from Blocks | Cargada desde bloques | oly
+Power Clean from Blocks | Cargada de potencia desde bloques | oly
+Hang Clean - Below the Knees | Cargada colgante bajo rodillas | oly
+Split Clean | Cargada en tijera | oly
+Clean Shrug | Encogimiento de cargada | shrug
+Snatch from Blocks | Arrancada desde bloques | snatch
+Power Snatch from Blocks | Arrancada de potencia desde bloques | snatch
+Hang Snatch - Below Knees | Arrancada colgante bajo rodillas | snatch
+Split Snatch | Arrancada en tijera | snatch
+Snatch Shrug | Encogimiento de arrancada | shrug
+Heaving Snatch Balance | Snatch balance con impulso | ohsquat
+Squat Jerk | Jerk en sentadilla | jerk
+Jerk Balance | Jerk balance | jerk
+Jerk Dip Squat | Dip de jerk | =quads/glutes,abs
+Rack Delivery | Recepción en el rack (rack delivery) | =front_delts/traps,forearms
+
+# --- Barra Z
+Close-Grip EZ-Bar Curl with Band | Curl con barra Z y goma | curl
+Lying Close-Grip Barbell Triceps Press To Chin | Press de tríceps a la barbilla con barra Z | tri
+Bodyweight Flyes | Aperturas con peso corporal rodando barras | fly | bw
+
+# --- Mancuernas
+One Arm Dumbbell Bench Press | Press de banca a una mano con mancuerna | bench | 1
+Hammer Grip Incline DB Bench Press | Press inclinado con mancuernas agarre neutro | incline
+Around The Worlds | Vuelta al mundo con mancuernas | fly
+Incline Dumbbell Flyes - With A Twist | Aperturas inclinadas con giro con mancuernas | fly
+One-Arm Flat Bench Dumbbell Flye | Apertura a una mano con mancuerna | fly | 1
+Straight-Arm Dumbbell Pullover | Pullover con mancuerna con brazos rectos | pullover | 1
+Standing Alternating Dumbbell Press | Press de hombros alterno de pie con mancuernas | ohp
+Standing Palm-In One-Arm Dumbbell Press | Press de hombro a una mano agarre neutro con mancuerna | ohp | 1
+See-Saw Press (Alternating Side Press) | Press balancín con mancuernas | ohp
+Dumbbell Incline Shoulder Raise | Elevación de hombros con mancuernas en banco inclinado | =front_delts/triceps
+Alternating Deltoid Raise | Elevaciones de deltoides alternas con mancuernas | =front_delts,side_delts/
+Side Laterals to Front Raise | Elevación lateral a frontal con mancuernas | =front_delts,side_delts/traps
+Power Partials | Parciales de hombro con mancuernas | =front_delts,side_delts/
+One-Arm Side Laterals | Elevación lateral a una mano con mancuerna | latraise | 1
+One-Arm Incline Lateral Raise | Elevación lateral inclinado a una mano | latraise | 1
+Lying One-Arm Lateral Raise | Elevación lateral tumbado a una mano | latraise | 1
+Front Incline Dumbbell Raise | Elevación frontal en banco inclinado con mancuernas | frontraise
+Standing Dumbbell Straight-Arm Front Delt Raise Above Head | Elevación frontal sobre la cabeza con mancuernas | frontraise
+Single Dumbbell Raise | Elevación frontal con una mancuerna a dos manos | frontraise | 1
+Dumbbell Raise | Elevación de mancuernas al pecho | =side_delts/biceps,traps
+Dumbbell One-Arm Upright Row | Remo al mentón a una mano con mancuerna | upright | 1
+Bent Over Dumbbell Rear Delt Raise With Head On Bench | Pájaros con mancuernas con la frente apoyada | rearfly
+Dumbbell Lying One-Arm Rear Lateral Raise | Pájaro tumbado a una mano con mancuerna | rearfly | 1
+Reverse Flyes With External Rotation | Pájaros con rotación externa con mancuernas | rearfly
+Middle Back Shrug | Encogimiento escapular tumbado con mancuernas | =upper_back/traps
+Bent Over Two-Dumbbell Row With Palms In | Remo con mancuernas agarre neutro | row
+Alternate Incline Dumbbell Curl | Curl alterno en banco inclinado con mancuernas | curl
+Flexor Incline Dumbbell Curls | Curl inclinado con giro con mancuernas | curl
+Incline Inner Biceps Curl | Curl inclinado abierto con mancuernas | curl
+Seated Dumbbell Inner Biceps Curl | Curl abierto sentado con mancuernas | curl
+Standing Inner-Biceps Curl | Curl abierto de pie con mancuernas | curl
+Lying Supine Dumbbell Curl | Curl tumbado boca arriba con mancuernas | curl
+Standing Concentration Curl | Curl concentrado de pie | curl | 1
+Standing One-Arm Dumbbell Curl Over Incline Bench | Curl a una mano sobre banco inclinado | curl | 1
+Preacher Hammer Dumbbell Curl | Curl martillo en banco predicador | curl
+Zottman Preacher Curl | Curl Zottman en banco predicador | curl
+Seated One-Arm Dumbbell Palms-Up Wrist Curl | Curl de muñeca a una mano con mancuerna | wrist | 1
+Seated One-Arm Dumbbell Palms-Down Wrist Curl | Curl de muñeca inverso a una mano con mancuerna | wrist | 1
+Dumbbell Lying Pronation | Pronación tumbado con mancuerna | wrist | 1
+Dumbbell Lying Supination | Supinación tumbado con mancuerna | wrist | 1
+Decline Dumbbell Triceps Extension | Rompecráneos declinado con mancuernas | tri
+Dumbbell Tricep Extension - Pronated Grip | Rompecráneos con mancuernas agarre prono | tri
+One Arm Pronated Dumbbell Triceps Extension | Rompecráneos a una mano agarre prono | tri | 1
+One Arm Supinated Dumbbell Triceps Extension | Rompecráneos a una mano agarre supino | tri | 1
+Seated Bent-Over One-Arm Dumbbell Triceps Extension | Patada de tríceps sentado a una mano | tri | 1
+Seated Bent-Over Two-Arm Dumbbell Triceps Extension | Patada de tríceps sentado con mancuernas | tri
+Standing Bent-Over Two-Arm Dumbbell Triceps Extension | Patada de tríceps con dos mancuernas | tri
+Dumbbell Squat To A Bench | Sentadilla al banco con mancuernas | legs
+Iron Cross | Cristo con mancuernas en sentadilla | =side_delts/quads,glutes
+Dumbbell Clean | Cargada con mancuernas | oly
+Calf Raise On A Dumbbell | Gemelos sobre una mancuerna | calf | 1 bw
+Spell Caster | Spell caster con mancuernas | obl
+
+# --- Polea
+Standing Cable Chest Press | Press de pecho en polea de pie | bench
+Incline Cable Chest Press | Press inclinado en polea | incline
+Cable Iron Cross | Cristo en poleas | =chest,lats/
+Alternating Cable Shoulder Press | Press de hombros alterno en polea | ohp
+Seated Cable Shoulder Press | Press de hombros en polea sentado | ohp
+Cable Seated Lateral Raise | Elevaciones laterales en polea sentado | latraise
+Cable Internal Rotation | Rotación interna en polea | =front_delts/
+Cable Rope Rear-Delt Rows | Remo para deltoides posterior en polea con cuerda | =rear_delts/upper_back,biceps
+Full Range-Of-Motion Lat Pulldown | Jalón al pecho con recorrido completo | pull
+Rope Straight-Arm Pulldown | Jalón con brazos rectos con cuerda | =lats/triceps
+Cable Incline Pushdown | Jalón con brazos rectos en banco inclinado | =lats/triceps
+Elevated Cable Rows | Remo en polea elevado | row
+Shotgun Row | Remo shotgun en polea a una mano | row
+Kneeling Single-Arm High Pulley Row | Remo en polea alta de rodillas a una mano | row
+Lying Cable Curl | Curl en polea tumbado | curl
+Lying Close-Grip Bar Curl On High Pulley | Curl en polea alta tumbado | curl
+Triceps Pushdown - V-Bar Attachment | Extensión de tríceps en polea con barra V | tri
+Kneeling Cable Triceps Extension | Extensión de tríceps en polea de rodillas | tri
+Low Cable Triceps Extension | Extensión de tríceps en polea baja | tri
+Cable Incline Triceps Extension | Extensión de tríceps en polea en banco inclinado | tri
+Standing Low-Pulley One-Arm Triceps Extension | Extensión de tríceps sobre la cabeza en polea baja a una mano | tri
+Cable Deadlifts | Peso muerto en polea | dl
+Cable Seated Crunch | Crunch en polea sentado | abs
+Standing Rope Crunch | Crunch en polea de pie | abs
+Cable Reverse Crunch | Crunch inverso en polea | abs
+Bosu Ball Cable Crunch With Side Bends | Crunch en polea sobre bosu con inclinación lateral | =abs,obliques/
+Cable Russian Twists | Giros rusos en polea | obl
+Cable Judo Flip | Giro de judo en polea | obl
+Pallof Press With Rotation | Press Pallof con rotación | =abs,obliques/
+
+# --- Máquina y multipower
+Leverage Chest Press | Press de pecho en máquina de palanca | bench
+Leverage Decline Chest Press | Press declinado en máquina | bench
+Leverage Shoulder Press | Press de hombros en máquina de palanca | ohp
+Leverage Deadlift | Peso muerto en máquina | =quads,glutes/hamstrings,lower_back
+Calf-Machine Shoulder Shrug | Encogimientos en máquina de gemelos | shrug
+Lying Machine Squat | Sentadilla tumbado en máquina | hack
+Narrow Stance Hack Squats | Sentadilla hack con pies juntos | hack
+Narrow Stance Leg Press | Prensa con pies juntos | legpress
+Calf Press | Prensa de gemelos | calf
+Decline Smith Press | Press declinado en multipower | bench | eq:Multipower
+Smith Incline Shoulder Raise | Elevación de hombros en multipower en banco inclinado | =front_delts/chest | eq:Multipower
+Smith Machine Behind the Back Shrug | Encogimientos por detrás en multipower | shrug | eq:Multipower
+Smith Machine One-Arm Upright Row | Remo al mentón a una mano en multipower | upright | eq:Multipower
+Smith Machine Hang Power Clean | Cargada de potencia colgante en multipower | oly | eq:Multipower
+Smith Machine Leg Press | Prensa de piernas en multipower | legpress | eq:Multipower
+Smith Machine Pistol Squat | Sentadilla pistol en multipower | legs | eq:Multipower
+Chair Squat | Sentadilla de silla en multipower | legs | eq:Multipower
+Lunge Sprint | Zancadas con salto en multipower | legs | eq:Multipower
+Smith Machine Reverse Calf Raises | Elevación de puntas en multipower | calf | eq:Multipower
+Smith Machine Hip Raise | Elevación de cadera en multipower | abs | eq:Multipower
+
+# --- Kettlebell
+Alternating Kettlebell Press | Press de hombros alterno con kettlebells | ohp
+Kettlebell Seated Press | Press sentado con kettlebell | ohp
+Kettlebell Seesaw Press | Press balancín con kettlebells | ohp
+Kettlebell Arnold Press | Press Arnold con kettlebell | ohp
+One-Arm Kettlebell Para Press | Press para con kettlebell a una mano | ohp
+Double Kettlebell Push Press | Push press con dos kettlebells | pushpress
+One-Arm Kettlebell Jerk | Jerk con kettlebell a una mano | jerk
+Double Kettlebell Jerk | Jerk con dos kettlebells | jerk
+One-Arm Kettlebell Split Jerk | Jerk en tijera con kettlebell a una mano | jerk
+Double Kettlebell Snatch | Arrancada con dos kettlebells | kbsnatch
+One-Arm Kettlebell Split Snatch | Arrancada en tijera con kettlebell a una mano | kbsnatch
+Kettlebell Dead Clean | Cargada muerta con kettlebell | swing
+Kettlebell Hang Clean | Cargada colgante con kettlebell | swing
+Alternating Hang Clean | Cargada colgante alterna con kettlebells | swing
+Open Palm Kettlebell Clean | Cargada con kettlebell con palma abierta | swing
+One-Arm Open Palm Kettlebell Clean | Cargada con kettlebell a una mano con palma abierta | swing
+Bottoms-Up Clean From The Hang Position | Cargada colgante con kettlebell invertida | =forearms/biceps,front_delts
+Alternating Floor Press | Floor press alterno con kettlebells | bench
+Extended Range One-Arm Kettlebell Floor Press | Floor press con kettlebell a una mano con recorrido ampliado | bench
+Leg-Over Floor Press | Floor press con kettlebell con pierna cruzada | bench
+Plyo Kettlebell Pushups | Flexiones pliométricas sobre kettlebell | pushup | bw
+Alternating Kettlebell Row | Remo alterno con kettlebells | row
+Two-Arm Kettlebell Row | Remo con dos kettlebells | row
+One-Arm Overhead Kettlebell Squats | Sentadilla overhead con kettlebell a una mano | ohsquat
+Lunge Pass Through | Zancadas con pase de kettlebell | legs
+Advanced Kettlebell Windmill | Molino avanzado con kettlebell | =obliques,abs/glutes,hamstrings,front_delts
+Double Kettlebell Windmill | Molino con dos kettlebells | =obliques,abs/glutes,hamstrings,front_delts
+Bent Press | Bent press con kettlebell | =obliques,front_delts/abs,glutes,triceps
+Kettlebell Figure 8 | Ocho con kettlebell | =abs,obliques/hamstrings,front_delts
+Kettlebell Pass Between The Legs | Pase de kettlebell entre las piernas | =abs,obliques/glutes,hamstrings
+Kettlebell Pirate Ships | Barco pirata con kettlebell | =front_delts/abs,obliques
+
+# --- Peso corporal
+Clock Push-Up | Flexiones en reloj | pushup
+Incline Push-Up Wide | Flexiones inclinadas abiertas | pushup
+Incline Push-Up Close-Grip | Flexiones inclinadas cerradas | cgbench
+Incline Push-Up Reverse Grip | Flexiones inclinadas agarre inverso | pushup
+Close-Grip Push-Up off of a Dumbbell | Flexiones cerradas sobre una mancuerna | cgbench
+Isometric Wipers | Limpiaparabrisas isométrico | pushup
+Push Up to Side Plank | Flexión a plancha lateral | =chest,obliques/triceps,front_delts,abs
+Spider Crawl | Gateo de araña | =chest,abs/front_delts,triceps
+Dips (Triceps Focus) | Fondos en paralelas para tríceps | diptri | bw eq:peso_corporal
+Body-Up | Body-up (extensión de tríceps en plancha) | tri
+Standing Towel Triceps Extension | Extensión de tríceps con toalla | tri
+Rocky Pull-Ups/Pulldowns | Dominadas Rocky (delante y tras nuca) | pull | bw eq:peso_corporal
+Kipping Muscle Up | Muscle up con kipping | =lats,triceps/upper_back,biceps,chest,abs | bw eq:peso_corporal
+London Bridges | London bridges (trepa horizontal de cuerda) | =lats,biceps/forearms,upper_back | bw eq:Cuerda
+Gorilla Chin/Crunch | Dominada gorila con crunch | =lats,abs/biceps
+Bodyweight Walking Lunge | Zancadas caminando sin peso | legs
+Single-Leg High Box Squat | Sentadilla a una pierna en cajón alto | legs | bw eq:peso_corporal
+Step-up with Knee Raise | Subida al cajón con elevación de rodilla | =quads,glutes/hamstrings
+Leg Lift | Elevación de pierna atrás de pie | thrust
+Flutter Kicks | Patadas de tijera boca abajo | thrust
+Prone Manual Hamstring | Curl femoral manual con compañero | legcurl
+Donkey Calf Raises | Gemelos tipo burro | calf | bw eq:peso_corporal
+Hyperextensions With No Hyperextension Bench | Hiperextensiones en banco plano | hyper
+3/4 Sit-Up | Sit-up a tres cuartos | abs
+Frog Sit-Ups | Sit-up de rana | abs
+Janda Sit-Up | Sit-up Janda | abs
+Crunch - Hands Overhead | Crunch con los brazos extendidos | abs
+Crunch - Legs On Exercise Ball | Crunch con las piernas sobre fitball | abs
+Tuck Crunch | Crunch con piernas elevadas | abs
+Decline Reverse Crunch | Crunch inverso declinado | abs
+Decline Oblique Crunch | Crunch oblicuo declinado | obl
+Elbow to Knee | Crunch codo a rodilla | =abs,obliques/
+Cocoons | Capullos (cocoons) | abs
+Bottoms Up | Elevación de piernas a la vela | abs
+Butt-Ups | Plancha con elevación de cadera | abs
+Leg Pull-In | Encogimientos de piernas tumbado | abs
+Flat Bench Leg Pull-In | Encogimientos de piernas en banco | abs
+Hanging Pike | Pike colgado | abs
+Wind Sprints | Sprints colgado de la barra | abs
+Side Jackknife | Navaja lateral | obl
+
+# --- Fitball, TRX, discos, trineo y otros
+Downward Facing Balance | Equilibrio boca abajo en fitball | =lower_back,glutes/hamstrings,abs | bw
+Weighted Ball Side Bend | Inclinación lateral en fitball con peso | obl
+Suspended Reverse Crunch | Crunch inverso en suspensión (TRX) | abs | bw eq:TRX
+Weighted Crunches | Crunch con peso | abs
+Otis-Up | Otis-up | abs | eq:Disco
+Plate Twist | Giros con disco | obl | eq:Disco
+Reverse Plate Curls | Curl inverso con disco | revcurl | eq:Disco
+Standing Olympic Plate Hand Squeeze | Apretón de discos de pie | wrist | eq:Disco
+Weighted Squat | Sentadilla con cinturón de lastre | legs | eq:Cinturón de lastre
+Balance Board | Tabla de equilibrio | calf | bw eq:Tabla de equilibrio
+Battling Ropes | Cuerdas de batalla | =front_delts/forearms,abs | eq:Cuerdas
+Chain Press | Press con cadenas | bench | eq:Cadenas
+Chain Handle Extension | Extensión de tríceps con cadenas | tri | eq:Cadenas
+Sled Row | Remo con trineo | row | eq:Trineo
+Sled Reverse Flye | Aperturas posteriores con trineo | rearfly | eq:Trineo
+Sled Overhead Triceps Extension | Extensión de tríceps con trineo | tri | eq:Trineo
+Sled Overhead Backward Walk | Caminata atrás con trineo sobre la cabeza | =front_delts/quads,upper_back | eq:Trineo
+
+# --- Duplicados que no entran (el mismo ejercicio con otro nombre; a la derecha, el que se queda)
+#   De los 22 de siempre: Pullups y Weighted Pull Ups (Dominadas pronas), Chin-Up (Dominadas supinas lastradas),
+#   Dips (Chest Focus) y Weighted Bench Dip (Fondos), Bent Over Barbell Row (Remo con barra), Floor Press,
+#   Romanian Deadlift, Side Lateral Raise, EZ-Bar Curl, Inverted Row (Australianas), Platform Hamstring Slides
+#   (Curl femoral deslizante), Weighted Sissy Squat y Split Squat with Dumbbells (Sentadilla búlgara).
+#   Entre sí: Barbell Full Squat y Barbell Squat To A Bench (Barbell Squat, Box Squat), Barbell Shoulder Press
+#   (Seated Barbell Military Press), Standing Bradford Press, Front Squat (Clean Grip), Neck Press (Guillotine),
+#   T-Bar Row with Handle y Bent Over One-Arm Long Bar Row, Lying Triceps Press (EZ-Bar Skullcrusher), Rope
+#   Crunch, Triceps Overhead Extension with Rope, Overhead Cable Curl, Seated Dumbbell Press, Front
+#   Two-Dumbbell Raise, Standing Dumbbell Triceps Extension y Standing One-Arm Dumbbell Triceps Extension,
+#   Standing Bent-Over One-Arm Dumbbell Triceps Extension (Tricep Dumbbell Kickback), One Arm Dumbbell
+#   Preacher Curl, Incline Dumbbell Bench With Palms Facing In, Lying Rear Delt Raise, los curls de muñeca
+#   sentado (los mismos sobre un banco), Smith Machine Decline Press, Two-Arm Kettlebell Jerk, Double
+#   Kettlebell Alternating Hang Clean, Kettlebell Turkish Get-Up (Lunge style), Push-Ups With Feet Elevated,
+#   Incline Push-Up Medium, Pushups (Close and Wide Hand Positions), Inverted Row with Straps y Bodyweight
+#   Mid Row (Suspended Row), Oblique Crunches, Bent-Knee Hip Raise (Reverse Crunch), Seated Flat Bench Leg
+#   Pull-In (Seated Leg Tucks) y Floor Glute-Ham Raise (Natural Glute Ham Raise).
+#   Y Dumbbell Skullcrusher, el único con licencia propia (CC-BY-SA 3, de wger).

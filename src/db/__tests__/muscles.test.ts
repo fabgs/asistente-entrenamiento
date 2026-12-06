@@ -1,3 +1,4 @@
+import bigCatalog from '../../../data/seed/exercise-catalog.json';
 import { CATALOG_MUSCLES, setsPerMuscle, totalSets } from '@/domain/muscles';
 import type { Db } from '../db';
 import { exportBackup, restoreBackup } from '../maintenance';
@@ -37,7 +38,7 @@ describe('exercise muscles', () => {
     const db = await createTestDb();
     await importSeed(db, SEED, NOW);
     const muscles = await allExerciseMuscles(db);
-    expect(muscles.size).toBe(22);
+    expect(muscles.size).toBe(22 + bigCatalog.length);
     expect(await getExerciseMuscles(db, await idOf(db, 'Remo con barra (90º)'))).toEqual({
       primary: ['lats', 'upper_back'],
       secondary: ['lower_back', 'rear_delts', 'biceps'],

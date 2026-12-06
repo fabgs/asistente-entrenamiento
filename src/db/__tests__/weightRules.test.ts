@@ -11,7 +11,8 @@ describe('editable rules of the weight suggestions', () => {
     const db = await createTestDb();
     await importSeed(db, DEMO_SEED, NOW);
     const before = await countOwnIncrements(db);
-    const [a, b] = await db.getAllAsync<{ id: number }>('SELECT id FROM exercise ORDER BY id LIMIT 2');
+    // Two of a routine: the first ids are now those of the big catalog, in no routine.
+    const [a, b] = await db.getAllAsync<{ id: number }>('SELECT DISTINCT exercise_id AS id FROM routine_slot ORDER BY exercise_id LIMIT 2');
     await db.runAsync('UPDATE exercise SET increment_kg = 1 WHERE id = ?', a.id);
     await db.runAsync('UPDATE routine_slot SET increment_kg = 5 WHERE exercise_id = ?', b.id);
     expect(await countOwnIncrements(db)).toBe(before + 2);

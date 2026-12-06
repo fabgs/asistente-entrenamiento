@@ -1,3 +1,4 @@
+import bigCatalog from '../../../data/seed/exercise-catalog.json';
 import seedJson from '../../../data/seed/seed.json';
 import type { Db } from '../db';
 import { listDietItems } from '../repositories/diet';
@@ -44,7 +45,7 @@ describe('importSeed', () => {
     const count = async (table: string) =>
       (await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
     expect(await count('routine')).toBe(4);
-    expect(await count('exercise')).toBe(22);
+    expect(await count('exercise')).toBe(22 + bigCatalog.length);
     expect(await count('routine_slot')).toBe(25);
     expect(await count('food')).toBe(34);
     expect(await count('diet_item')).toBe(145);

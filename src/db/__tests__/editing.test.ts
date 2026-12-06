@@ -138,11 +138,11 @@ describe('exercise catalog', () => {
 
   it('brings back an archived exercise instead of failing on its name', async () => {
     const db = await seededDb();
-    const id = await createExercise(db, { name: 'Face pull', type: 'external', equipment: null, incrementKg: null, notes: null, pair: false });
+    const id = await createExercise(db, { name: 'Tirón a la cara', type: 'external', equipment: null, incrementKg: null, notes: null, pair: false });
     await archiveExercise(db, id);
     expect((await listExercises(db)).some((e) => e.id === id)).toBe(false);
     const again = await createExercise(db, {
-      name: 'face pull',
+      name: 'tirón a la cara',
       type: 'external',
       equipment: 'polea',
       incrementKg: 2.5,
@@ -150,7 +150,7 @@ describe('exercise catalog', () => {
       pair: false,
     });
     expect(again).toBe(id);
-    expect((await listExercises(db)).find((e) => e.id === id)).toMatchObject({ name: 'face pull', equipment: 'polea' });
+    expect((await listExercises(db)).find((e) => e.id === id)).toMatchObject({ name: 'tirón a la cara', equipment: 'polea' });
   });
 });
 

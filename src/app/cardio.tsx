@@ -22,8 +22,9 @@ import { reschedule, useOnDataChanged, useSavedAtOnce } from '@/hooks/editing';
 import { colors, spacing } from '@/theme';
 
 // cardio/actividad/[id] is new: until the dev server regenerates the typed routes, its links are cast.
-const activityHref = (id: number | 'nueva', day?: IsoWeekday | null) =>
-  (day !== undefined ? `/cardio/actividad/${id}?dia=${day ?? NO_DAY_PARAM}` : `/cardio/actividad/${id}`) as Href;
+const activityHref = (id: number) => `/cardio/actividad/${id}` as Href;
+/** The cardio catalog (1.8.0), to add an activity to a day or to those of no day. */
+const catalogHref = (day: IsoWeekday | null) => `/cardio/catalogo?dia=${day ?? NO_DAY_PARAM}` as Href;
 
 /** "Caminar · 5 km" */
 const activityTitle = (a: CardioActivity) => (a.target ? `${a.name} · ${a.target}` : a.name);
@@ -66,7 +67,7 @@ export default function CardioScreen() {
             onPress={() => router.push(activityHref(a.id))}
           />
         ))}
-      <AddRow title="Añadir actividad" onPress={() => router.push(activityHref('nueva', weekday))} />
+      <AddRow title="Añadir actividad" onPress={() => router.push(catalogHref(weekday))} />
     </ListGroup>
   );
 

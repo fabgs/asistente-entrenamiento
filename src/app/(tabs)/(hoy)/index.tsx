@@ -1,4 +1,4 @@
-import { router, useNavigation } from 'expo-router';
+import { router, useNavigation, type Href } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { showDialog } from '@/components/Dialog';
@@ -43,6 +43,7 @@ import { dayProgress, dietLine, mealSources } from '@/domain/diet';
 import { formatDuration, formatLongDate, formatShortDate, workoutTitle } from '@/domain/format';
 import { allDoneMessage, isoWeekdayOf, localDateString, weekdaysLabel } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
+import { usePickedCardio } from '@/hooks/todayCardio';
 import { maybeAutoBackup } from '@/services/backup';
 import { discardCardio, GPS_ERROR_MESSAGE, setRouteAlert, startCardio } from '@/services/cardioSession';
 import { FollowRouteSheet } from '@/components/Routes';
@@ -296,7 +297,12 @@ export default function TodayScreen() {
   // The routine card already has "Continuar entreno" when today's routine is the one running.
   const showActiveCard = !!data.active && (stale || !pendingRoutines.some((r) => r.id === data.active!.routineId));
   const hasDone = data.workoutsDone.length + data.cardioSessions.length + checkedCardio.length > 0;
-  const showPoolRow = pool.length > 0 && !data.activeCardio;
+  // Always there (1.8.0): with nothing of the user's to offer, it opens the cardio catalog.
+  const showPoolRow = !data.activeCardio;
+  const openCatalog = () => {
+    setSheet(null);
+    router.push('/cardio/catalogo?hoy=1' as Href);
+  };
   const showRoutineRow = data.others.length > 0 && !data.active;
   const showLooseRow = hasSlots && !data.active;
   const dietDay = data.diet ? dayProgress(data.diet.items, mealSources(data.weekday, data.diet.overrides), data.diet.eaten) : null;
@@ -435,7 +441,11 @@ export default function TodayScreen() {
       {showPoolRow || showRoutineRow || showLooseRow ? (
         <ListGroup>
           {showPoolRow ? (
-            <ListRow onPress={() => setSheet('cardio')} left={<Icon name="run" size={22} color={colors.muted} />} title="Hacer otro cardio" />
+            <ListRow
+              onPress={() => (pool.length > 0 ? setSheet('cardio') : openCatalog())}
+              left={<Icon name="run" size={22} color={colors.muted} />}
+              title="Hacer otro cardio"
+            />
           ) : null}
           {showRoutineRow ? (
             <ListRow
@@ -504,11 +514,30 @@ export default function TodayScreen() {
             {pool.map((entry) => (
               <PoolRow key={entry.activity.id} entry={entry} onPick={() => pickCardio(entry.activity)} onMark={() => markCardio(entry.activity)} />
             ))}
+            {/* What is not among the user's activities: the cardio catalog (1.8.0). */}
+            <ListRow
+              onPress={openCatalog}
+              left={
+                <View style={styles.cardioLeft}>
+                  <View style={styles.noCircle} />
+                  <Icon name="format-list-bulleted" size={22} color={colors.muted} />
+                </View>
+              }
+              title="Otra actividad"
+              subtitle="Del catálogo de cardio"
+            />
           </ListGroup>
         </ScrollView>
       </Sheet>
+      <PickedInCatalog activities={data.allCardio} onPick={pickCardio} />
     </Screen>
   );
+}
+
+/** Does the activity picked in the cardio catalog opened from «Hacer otro cardio», once Hoy is back on view with it. */
+function PickedInCatalog({ activities, onPick }: { activities: CardioActivity[]; onPick: (activity: CardioActivity) => void }) {
+  usePickedCardio(activities, onPick);
+  return null;
 }
 
 /**

@@ -23,9 +23,9 @@ OLD_CATALOG = ROOT / 'data' / 'seed' / 'catalog.json'
 
 CATEGORIES = ('strength', 'olympic weightlifting')
 
-# The 18 keys of src/domain/muscles.ts, in its order, with their group.
+# The 19 keys of src/domain/muscles.ts, in its order, with their group.
 MUSCLES = {
-    'chest': 'chest', 'lats': 'back', 'upper_back': 'back', 'traps': 'back', 'lower_back': 'back',
+    'chest': 'chest', 'lats': 'back', 'upper_back': 'back', 'traps': 'back', 'neck': 'back', 'lower_back': 'back',
     'front_delts': 'shoulders', 'side_delts': 'shoulders', 'rear_delts': 'shoulders',
     'biceps': 'arms', 'triceps': 'arms', 'forearms': 'arms',
     'quads': 'legs', 'hamstrings': 'legs', 'glutes': 'legs', 'adductors': 'legs', 'calves': 'legs',
@@ -49,6 +49,7 @@ TEMPLATES = {
     'rot': 'rear_delts/',
     'upright': 'side_delts/traps',
     'shrug': 'traps/',
+    'neck': 'neck/',
     'row': 'lats,upper_back/biceps,rear_delts',
     'bbrow': 'lats,upper_back/lower_back,rear_delts,biceps',
     'pull': 'lats/upper_back,biceps',
@@ -66,10 +67,12 @@ TEMPLATES = {
     'ghr': 'hamstrings/glutes',
     'rdl': 'hamstrings,glutes/lower_back,adductors',
     'dl': 'hamstrings,glutes,lower_back/quads,traps,forearms',
+    'sumo': 'hamstrings,glutes/quads,adductors,lower_back,traps',
     'gm': 'hamstrings,lower_back/glutes',
     'hyper': 'lower_back/glutes,hamstrings',
     'thrust': 'glutes/hamstrings',
     'swing': 'glutes,hamstrings/lower_back',
+    'kbsnatch': 'hamstrings,glutes,front_delts/lower_back,traps',
     'abd': 'glutes/',
     'add': 'adductors/',
     'calf': 'calves/',

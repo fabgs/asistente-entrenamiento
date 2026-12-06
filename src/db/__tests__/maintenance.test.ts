@@ -1,3 +1,4 @@
+import bigCatalog from '../../../data/seed/exercise-catalog.json';
 import type { Db } from '../db';
 import {
   BackupError,
@@ -62,7 +63,7 @@ describe('backup and restore', () => {
     const backup = await exportBackup(db, NOW);
     await restoreBackup(db, backup);
     expect(await count(db, 'routine')).toBe(4);
-    expect(await count(db, 'exercise')).toBe(22);
+    expect(await count(db, 'exercise')).toBe(22 + bigCatalog.length);
   });
 
   it('rejects files that are not backups and backups from a newer app', async () => {
@@ -115,7 +116,7 @@ describe('wipe and metadata', () => {
     });
     await resetData(db, CATALOG, NOW);
     expect(await count(db, 'routine')).toBe(0);
-    expect(await count(db, 'exercise')).toBe(22);
+    expect(await count(db, 'exercise')).toBe(22 + bigCatalog.length);
     const settings = await getSettings(db);
     // Without these, the automatic copy would upload the empty data over the good copy.
     expect(settings).toMatchObject({

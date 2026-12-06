@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import bigCatalog from '../../../data/seed/exercise-catalog.json';
 import { join } from 'node:path';
 import { SEED } from '../seedData';
 import { importSeed } from '../seed';
@@ -22,7 +23,7 @@ describe('first-install seed', () => {
   it('starts an empty plan and is imported only once', async () => {
     const db = await createTestDb();
     expect(await importSeed(db, SEED, NOW)).toBe(true);
-    expect(await count(db, 'exercise')).toBe(22);
+    expect(await count(db, 'exercise')).toBe(22 + bigCatalog.length);
     expect(await count(db, 'food')).toBe(34);
     for (const table of ['routine', 'routine_slot', 'cardio_activity', 'diet_item', 'weight_log', 'workout_session']) {
       expect(await count(db, table)).toBe(0);
@@ -30,7 +31,7 @@ describe('first-install seed', () => {
     expect(await count(db, 'profile')).toBe(1);
     // No routines yet, but the profile exists: opening the app again must not import twice.
     expect(await importSeed(db, SEED, NOW)).toBe(false);
-    expect(await count(db, 'exercise')).toBe(22);
+    expect(await count(db, 'exercise')).toBe(22 + bigCatalog.length);
   });
 
   it('keeps the Excel data out of the app code', () => {

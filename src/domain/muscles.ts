@@ -11,6 +11,7 @@ export const MUSCLE_KEYS = [
   'lats', // lats
   'upper_back', // middle back
   'traps', // traps
+  'neck', // neck (1.8.0: the big catalog brings exercises for it)
   'lower_back', // lower back
   'front_delts', // shoulders
   'side_delts', // shoulders
@@ -45,6 +46,7 @@ export const MUSCLE_INFO: Record<Muscle, { label: string; group: MuscleGroup }> 
   lats: { label: 'Dorsal', group: 'back' },
   upper_back: { label: 'Espalda alta', group: 'back' },
   traps: { label: 'Trapecio', group: 'back' },
+  neck: { label: 'Cuello', group: 'back' },
   lower_back: { label: 'Lumbar', group: 'back' },
   front_delts: { label: 'Hombro anterior', group: 'shoulders' },
   side_delts: { label: 'Hombro lateral', group: 'shoulders' },
@@ -372,6 +374,7 @@ const PATTERN_OF: Record<Muscle, MovementPattern> = {
   lats: 'pull',
   upper_back: 'pull',
   traps: 'pull',
+  neck: 'pull',
   rear_delts: 'pull',
   biceps: 'arms',
   forearms: 'arms',

@@ -1,3 +1,5 @@
+import bigCatalog from '../../data/seed/exercise-catalog.json';
+import { isPairEquipment } from '@/domain/format';
 import { CATALOG_MUSCLE_FIXES, CATALOG_MUSCLES } from '@/domain/muscles';
 import type { Db } from './db';
 
@@ -107,6 +109,33 @@ export const EXERCISE_MUSCLE_FIXES = CATALOG_MUSCLE_FIXES.map(([name, primary, s
     SELECT f.exercise_id, m.column1, m.column2 FROM muscle_fix f, (VALUES ${values}) m;
   DROP TABLE muscle_fix;`;
 }).join('\n');
+
+/**
+ * The big exercise catalog (1.8.0: migration 21, the seed and backups older than 21; PLAN.md §13,
+ * phase 39). Hundreds of exercises with their type, equipment and muscles, from
+ * data/seed/exercise-catalog.json. It only adds: an exercise whose name is already there (the
+ * user's own, archived or not, whatever its capitals) is left alone, muscles included, so it can run
+ * again on a database that already has the catalog.
+ */
+export const EXERCISE_CATALOG = [
+  // Ids only grow (AUTOINCREMENT): what is above this mark is what the catalog has just added.
+  'DROP TABLE IF EXISTS temp.catalog_mark;',
+  'CREATE TEMP TABLE catalog_mark AS SELECT COALESCE(MAX(id), 0) AS id FROM exercise;',
+  ...bigCatalog.map((e) => {
+    const values = [
+      ...e.primary.map((m) => `(${sqlText(m)}, 'primary')`),
+      ...e.secondary.map((m) => `(${sqlText(m)}, 'secondary')`),
+    ].join(', ');
+    const name = sqlText(e.name);
+    return `INSERT INTO exercise (name, type, equipment, pair)
+    SELECT ${name}, ${sqlText(e.type)}, ${sqlText(e.equipment)}, ${isPairEquipment(e.equipment) ? 1 : 0}
+    WHERE NOT EXISTS (SELECT 1 FROM exercise WHERE name = ${name} COLLATE NOCASE);
+  INSERT INTO exercise_muscle (exercise_id, muscle, role)
+    SELECT e.id, m.column1, m.column2 FROM exercise e, (VALUES ${values}) m
+    WHERE e.name = ${name} AND e.id > (SELECT id FROM catalog_mark);`;
+  }),
+  'DROP TABLE catalog_mark;',
+].join('\n');
 
 /**
  * Append-only list: never edit a migration that has shipped, add a new one instead.
@@ -455,6 +484,12 @@ export const MIGRATIONS: string[] = [
     food_id INTEGER PRIMARY KEY REFERENCES food(id) ON DELETE CASCADE
   );
   ALTER TABLE settings ADD COLUMN shopping_days TEXT NOT NULL DEFAULT '1234567';
+  `,
+  // The big exercise catalog (1.8.0): added to what each user has, without touching it. And the
+  // activities of the cardio catalog the user archives: a JSON list of their names.
+  `
+  ALTER TABLE settings ADD COLUMN cardio_hidden TEXT NOT NULL DEFAULT '[]';
+  ${EXERCISE_CATALOG}
   `,
 ];
 

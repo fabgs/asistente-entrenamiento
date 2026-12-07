@@ -72,17 +72,31 @@ export function AppText({
 }
 
 /**
+ * What stays above a scroll while it moves: the search field of a list (1.8.7). The screen needs
+ * `solidHeader` in its route: under the see-through header of iOS it would start behind it.
+ */
+export function PinnedTop({ children }: { children: ReactNode }) {
+  return <View style={styles.pinned}>{children}</View>;
+}
+
+/**
  * A scrolling screen. `footer` (a BottomBar with the main action) stays below the scroll, never on
- * top of it, so the action is always in the same place; the keyboard pushes both up.
+ * top of it, so the action is always in the same place; the keyboard pushes both up. `top` (a search
+ * field) stays above it, see `PinnedTop`; with it goes `scrollKey` (what is searched): when it
+ * changes the scroll goes back to its start, where the first results are.
  */
 export function Screen({
   children,
   scroll = true,
+  top: pinned,
+  scrollKey,
   footer,
   tight = false,
 }: {
   children: ReactNode;
   scroll?: boolean;
+  top?: ReactNode;
+  scrollKey?: string;
   footer?: ReactNode;
   /** 16 between sections instead of 24 (set, rest and live walk). */
   tight?: boolean;
@@ -96,6 +110,14 @@ export function Screen({
   const [top, setTop] = useState<number>();
   // iOS (1.8.6): room for the keyboard after the content. With a footer, the KeyboardAvoidingView does it.
   const keyboardSpace = useKeyboardSpace();
+  // Only when the key changes, never as it mounts: under the see-through header of iOS the start is not 0.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const lastKey = useRef(scrollKey);
+  useEffect(() => {
+    if (lastKey.current === scrollKey) return;
+    lastKey.current = scrollKey;
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollKey]);
   const content = [
     styles.screen,
     { gap: tight ? spacing.lg : spacing.xl },
@@ -107,6 +129,7 @@ export function Screen({
   const body = scroll ? (
     // iOS (1.5.6): the scroll keeps its content clear of the floating tab bar and the home indicator.
     <ScrollView
+      ref={scroller}
       style={styles.scroll}
       contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"
@@ -116,10 +139,19 @@ export function Screen({
   ) : (
     <View style={[content, { flex: 1 }]}>{children}</View>
   );
-  if (!footer) return body;
+  if (!footer) {
+    if (!pinned) return body;
+    return (
+      <View style={styles.scroll}>
+        <PinnedTop>{pinned}</PinnedTop>
+        {body}
+      </View>
+    );
+  }
   return (
     <View ref={frame} style={{ flex: 1 }} onLayout={IOS ? () => frame.current?.measureInWindow((_x, y) => setTop(y)) : undefined}>
       <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top ?? headerHeight} style={{ flex: 1, backgroundColor: colors.bg }}>
+        {pinned ? <PinnedTop>{pinned}</PinnedTop> : null}
         {body}
         {footer}
       </KeyboardAvoidingView>
@@ -1440,6 +1472,8 @@ const buttonText: Record<ButtonKind, string> = {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
+  // With the top padding of the scroll under it, the gap between sections (24) down to the list at rest.
+  pinned: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md, backgroundColor: colors.bg },
   screen: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,

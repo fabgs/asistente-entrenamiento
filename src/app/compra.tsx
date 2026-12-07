@@ -122,31 +122,34 @@ export default function ShoppingScreen() {
   const boughtLimit = columns * 3;
   const bought = allBought ? list.bought : list.bought.slice(0, boughtLimit);
 
-  return (
-    <Screen>
-      {header}
-      <View style={{ gap: spacing.sm }}>
-        <SearchField
-          value={query}
-          onChangeText={(text) => {
-            setQuery(text);
-            setNotice(null);
-          }}
-          placeholder="Añadir a la lista"
-          icon="plus"
-          onSubmit={submit}
-          maxLength={SHOPPING_NAME_MAX}
-        />
-        {notice !== null ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs }} accessibilityLiveRegion="polite">
-            <Icon name="check" size={16} color={colors.primary} />
-            <AppText variant="caption" numberOfLines={1} style={{ flex: 1 }}>
-              {notice}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
+  // Above the scroll (1.8.7): the list moves under the box, which is always at hand.
+  const box = (
+    <View style={{ gap: spacing.sm }}>
+      <SearchField
+        value={query}
+        onChangeText={(text) => {
+          setQuery(text);
+          setNotice(null);
+        }}
+        placeholder="Añadir a la lista"
+        icon="plus"
+        onSubmit={submit}
+        maxLength={SHOPPING_NAME_MAX}
+      />
+      {notice !== null ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs }} accessibilityLiveRegion="polite">
+          <Icon name="check" size={16} color={colors.primary} />
+          <AppText variant="caption" numberOfLines={1} style={{ flex: 1 }}>
+            {notice}
+          </AppText>
+        </View>
+      ) : null}
+    </View>
+  );
 
+  return (
+    <Screen top={box} scrollKey={query}>
+      {header}
       {suggestions.length > 0 ? (
         <ListGroup inset={ROW_ICON_INSET}>
           {suggestions.map((s) => (

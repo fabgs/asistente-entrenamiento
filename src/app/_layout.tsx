@@ -130,19 +130,20 @@ export default function RootLayout() {
           <Stack.Screen name="foto/[id]" options={{ ...solidHeader, title: 'Foto' }} />
           <Stack.Screen name="slot/[id]" options={{ title: 'Ejercicio de la rutina' }} />
           <Stack.Screen name="rutina/[id]" options={{ title: 'Editar rutina' }} />
-          <Stack.Screen name="ejercicios" options={{ title: 'Ejercicios' }} />
-          <Stack.Screen name="ejercicio-suelto" options={{ title: 'Ejercicio suelto' }} />
+          {/* `solidHeader` (1.8.7): these five keep their search field fixed above the list. */}
+          <Stack.Screen name="ejercicios" options={{ ...solidHeader, title: 'Ejercicios' }} />
+          <Stack.Screen name="ejercicio-suelto" options={{ ...solidHeader, title: 'Ejercicio suelto' }} />
           <Stack.Screen name="ejercicio/[id]" options={{ title: 'Ejercicio' }} />
           <Stack.Screen name="cardio" options={{ title: 'Cardio semanal' }} />
           <Stack.Screen name="cardio/actividad/[id]" options={{ title: 'Actividad' }} />
-          <Stack.Screen name="cardio/catalogo" options={{ title: 'Añadir actividad' }} />
+          <Stack.Screen name="cardio/catalogo" options={{ ...solidHeader, title: 'Añadir actividad' }} />
           <Stack.Screen name="progreso/[id]" options={{ title: 'Progreso' }} />
-          <Stack.Screen name="alimentos" options={{ title: 'Alimentos' }} />
+          <Stack.Screen name="alimentos" options={{ ...solidHeader, title: 'Alimentos' }} />
           <Stack.Screen name="alimento/[id]" options={{ title: 'Alimento' }} />
           <Stack.Screen name="comido" options={{ title: 'Lo comido' }} />
           {/* Its title is its date: the screen sets it from the first frame. */}
           <Stack.Screen name="comido/[fecha]" options={{ title: '' }} />
-          <Stack.Screen name="compra" options={{ title: 'Lista de la compra' }} />
+          <Stack.Screen name="compra" options={{ ...solidHeader, title: 'Lista de la compra' }} />
           <Stack.Screen name="compra/preparar" options={{ title: 'Preparar la compra' }} />
           <Stack.Screen name="pesos" options={{ title: 'Pesajes' }} />
           <Stack.Screen name="musculos" options={{ title: 'Músculos' }} />

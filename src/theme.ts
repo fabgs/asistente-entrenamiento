@@ -125,7 +125,10 @@ export const navigationTheme = {
   },
 };
 
-/** A header in the colour of the screen: Android's, and on iOS that of screens that are not a scroll (maps, photos, the walk). */
+/**
+ * A header in the colour of the screen: Android's, and on iOS that of screens that are not a scroll
+ * (maps, photos, the walk) or keep something fixed above theirs (a search field, 1.8.7).
+ */
 export const solidHeader = { headerStyle: { backgroundColor: colors.bg } } as const;
 
 /**

@@ -90,6 +90,7 @@ export default function LooseExerciseScreen() {
         muscles={data.muscles}
         onPress={pick}
         header={<SearchField value={query} onChangeText={setQuery} />}
+        scrollKey={query}
         empty={
           wanted ? (
             <EmptyState icon="magnify" title="Ningún ejercicio coincide" />

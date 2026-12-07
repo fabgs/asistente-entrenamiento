@@ -1,10 +1,11 @@
-import { Fragment, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Fragment, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { CENTERED, coverRect, type PhotoFrame } from '@/domain/zoom';
 import { PixelRatio, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Stop } from 'react-native-svg';
 import type { LatLon } from '@/domain/gps';
 import { outline } from '@/domain/mapView';
+import { rowsThatFit } from '@/domain/shareLayout';
 // Always the dark palette, with the accent chosen: the looks of the image do not follow the mode.
 import { imageColors as colors, shareType } from '@/theme';
 import { RouteMap } from './RouteMap';
@@ -67,7 +68,8 @@ interface Frame {
   shade: number;
   fadeFrom: number;
   figures: number;
-  exercises: number;
+  /** Where the rows of a workout must end, from the top: in the story, where Instagram starts to cover. */
+  listEnd?: number;
 }
 
 const FRAMES: Record<StoryFormat, Frame> = {
@@ -82,7 +84,7 @@ const FRAMES: Record<StoryFormat, Frame> = {
     shade: 150,
     fadeFrom: 330,
     figures: 462,
-    exercises: 6,
+    listEnd: 1700 / 3,
   },
   portrait: {
     height: 450,
@@ -95,7 +97,6 @@ const FRAMES: Record<StoryFormat, Frame> = {
     shade: 84,
     fadeFrom: 250,
     figures: 316,
-    exercises: 6,
   },
   square: {
     height: 360,
@@ -108,12 +109,43 @@ const FRAMES: Record<StoryFormat, Frame> = {
     shade: 60,
     fadeFrom: 190,
     figures: 244,
-    exercises: 5,
   },
 };
 
 /** The sticker's own height (1080 × 1100 px), in units. */
 const STICKER_HEIGHT = 1100 / 3;
+
+// The image of a workout from top to bottom, in units before `k`: what its list of rows is laid out by.
+const TITLE_LINES = 2;
+const WORKOUT_COLUMNS = 3;
+const HEADER_GAP = 3;
+const BLOCK_GAP = 14;
+const FIGURE_GAP = 1;
+const FIGURE_ROW_GAP = 8;
+const ROW_HEIGHT = 24;
+const MORE_MARGIN = 4;
+const BRAND_ICON = 12;
+/** A line of text of a shareType token, in units. */
+const line = (name: ShareTypeName): number => shareType[name].lineHeight / 3;
+
+/**
+ * The room the rows of a workout have, in units: from under the figures down to the footer (in the
+ * story, down to where Instagram covers). Counted from the sizes and not measured: the image is
+ * drawn scaled down, and React Native can drop the event of a layout (1.6.2).
+ */
+function listRoom(frame: Frame, sticker: boolean, titleLines: number, figures: number): number {
+  const k = sticker ? 1 : frame.k;
+  const height = sticker ? STICKER_HEIGHT : frame.height;
+  const edge = sticker ? 18 : null;
+  const figureRows = Math.ceil(figures / WORKOUT_COLUMNS);
+  const header = titleLines * line('title') + HEADER_GAP + line('date');
+  const figuresHeight = figureRows * (line('label') + FIGURE_GAP + line('value')) + (figureRows - 1) * FIGURE_ROW_GAP;
+  const top = (edge ?? frame.top) + (header + BLOCK_GAP + figuresHeight + BLOCK_GAP) * k;
+  // The sticker is cropped to its content: its last line may come closer to the footer.
+  const footer = (Math.max(BRAND_ICON, line('brand')) + (sticker ? 10 : BLOCK_GAP)) * k;
+  const bottom = height - (edge ?? frame.bottom) - footer;
+  return Math.min(bottom, sticker ? bottom : (frame.listEnd ?? bottom)) - top;
+}
 
 /** Map tiles of the image come from this many zoom levels further in: a pixel of tile is a pixel of image. */
 const TILE_DETAIL = Math.round(Math.log2(PixelRatio.get()));
@@ -165,10 +197,32 @@ function Story({
   );
 }
 
-function Header({ u, k, title, subtitle, white }: { u: number; k: number; title: string; subtitle: string; white: boolean }) {
+function Header({
+  u,
+  k,
+  title,
+  subtitle,
+  white,
+  onTitleLines,
+}: {
+  u: number;
+  k: number;
+  title: string;
+  subtitle: string;
+  white: boolean;
+  /** How many lines the title took, for what is laid out by them. */
+  onTitleLines?: (lines: number) => void;
+}) {
   return (
-    <View style={{ gap: 3 * u * k }}>
-      <ShareText kind="title" u={u} k={k} style={styles.title} white={white} numberOfLines={2}>
+    <View style={{ gap: HEADER_GAP * u * k }}>
+      <ShareText
+        kind="title"
+        u={u}
+        k={k}
+        style={styles.title}
+        white={white}
+        numberOfLines={TITLE_LINES}
+        onTextLayout={onTitleLines ? (e) => onTitleLines(e.nativeEvent.lines.length) : undefined}>
         {title}
       </ShareText>
       <ShareText kind="date" u={u} k={k} style={styles.muted} white={white}>
@@ -187,10 +241,12 @@ function Figures({ u, k, figures, columns, white }: { u: number; k: number; figu
       style={
         oneRow
           ? { flexDirection: 'row', justifyContent: 'space-between', columnGap: 16 * u * k }
-          : { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 * u * k }
+          : { flexDirection: 'row', flexWrap: 'wrap', rowGap: FIGURE_ROW_GAP * u * k }
       }>
       {figures.map((f) => (
-        <View key={f.label} style={oneRow ? { flexShrink: 1, gap: 1 * u * k } : { width: `${100 / columns}%`, gap: 1 * u * k, paddingRight: 8 * u * k }}>
+        <View
+          key={f.label}
+          style={oneRow ? { flexShrink: 1, gap: FIGURE_GAP * u * k } : { width: `${100 / columns}%`, gap: FIGURE_GAP * u * k, paddingRight: 8 * u * k }}>
           <ShareText kind="label" u={u} k={k} style={styles.muted} white={white}>
             {f.label.toUpperCase()}
           </ShareText>
@@ -218,7 +274,7 @@ function Footer({ u, k, white, attribution }: { u: number; k: number; white: boo
   return (
     <View style={styles.footer}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 * u * k }}>
-        <Icon name="dumbbell" size={12 * u * k} color={white ? colors.onImage : colors.primary} />
+        <Icon name="dumbbell" size={BRAND_ICON * u * k} color={white ? colors.onImage : colors.primary} />
         <ShareText kind="brand" u={u} k={k} style={styles.brand} white={white}>
           ENTRENO
         </ShareText>
@@ -454,7 +510,11 @@ export function WorkoutStory({
   const pad = (sticker ? 24 : frame.pad) * u;
   const onPhoto = look === 'foto' && !!photo;
   const white = sticker || onPhoto;
-  const shown = exercises.slice(0, sticker ? 6 : frame.exercises);
+  // Two until the title says it took one: a row less drawn, never one over the footer.
+  const [titleLines, setTitleLines] = useState(TITLE_LINES);
+  // As many rows as fit (1.8.7): a fixed number of them said «+2 más» over an image half empty.
+  const room = listRoom(frame, sticker, titleLines, figures.length);
+  const shown = exercises.slice(0, rowsThatFit(room, ROW_HEIGHT * k, MORE_MARGIN * k + line('exerciseDetail') * k, exercises.length));
   const rest = exercises.length - shown.length;
   return (
     <Story ref={ref} width={width} height={height} look={look}>
@@ -465,15 +525,23 @@ export function WorkoutStory({
           paddingHorizontal: pad,
           paddingTop: (sticker ? 18 : frame.top) * u,
           paddingBottom: (sticker ? 18 : frame.bottom) * u,
-          gap: 14 * u * k,
+          gap: BLOCK_GAP * u * k,
         }}>
-        <Header u={u} k={k} title={title} subtitle={subtitle} white={white} />
-        <Figures u={u} k={k} figures={figures} columns={3} white={white} />
-        <View>
+        <Header
+          u={u}
+          k={k}
+          title={title}
+          subtitle={subtitle}
+          white={white}
+          onTitleLines={(lines) => setTitleLines(Math.max(1, Math.min(TITLE_LINES, lines)))}
+        />
+        <Figures u={u} k={k} figures={figures} columns={WORKOUT_COLUMNS} white={white} />
+        {/* Takes what is left down to the footer; `listRoom` says how many rows that is. */}
+        <View style={{ flex: 1 }}>
           {shown.map((e, i) => (
             <View
               key={i}
-              style={[styles.exercise, { minHeight: 24 * u * k, borderTopColor: white ? colors.imageRuleOnPhoto : colors.imageRule }]}>
+              style={[styles.exercise, { height: ROW_HEIGHT * u * k, borderTopColor: white ? colors.imageRuleOnPhoto : colors.imageRule }]}>
               <ShareText kind="exercise" u={u} k={k} style={styles.exerciseName} white={white} numberOfLines={1}>
                 {e.name}
               </ShareText>
@@ -483,12 +551,11 @@ export function WorkoutStory({
             </View>
           ))}
           {rest > 0 ? (
-            <ShareText kind="exerciseDetail" u={u} k={k} style={[styles.muted, { marginTop: 4 * u * k }]} white={white}>
+            <ShareText kind="exerciseDetail" u={u} k={k} style={[styles.muted, { marginTop: MORE_MARGIN * u * k }]} white={white}>
               +{rest} más
             </ShareText>
           ) : null}
         </View>
-        <View style={{ flex: 1 }} />
         <Footer u={u} k={k} white={white} attribution={false} />
       </View>
     </Story>

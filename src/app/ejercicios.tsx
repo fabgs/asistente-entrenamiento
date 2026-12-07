@@ -120,6 +120,7 @@ export default function ExercisesScreen() {
         muscles={data.muscles}
         onPress={choose}
         header={<SearchField value={query} onChangeText={setQuery} />}
+        scrollKey={query}
         empty={empty}
         footer={
           // Archived: out of the catalog and the pickers, with their history; from here they come back.

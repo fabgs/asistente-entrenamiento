@@ -135,17 +135,16 @@ export default function CardioCatalogScreen() {
   // Looked for and archived: it says so and brings it back, instead of offering to create another.
   const archivedFound = !archivedOnly && wanted && visible.length === 0 ? searchCardioCatalog(query, data.hidden, true) : [];
 
+  const search = archivedOnly && data.hidden.length === 0 ? null : <SearchField value={query} onChangeText={setQuery} placeholder="Buscar actividad" />;
+
   return (
-    <Screen>
+    <Screen top={search} scrollKey={query}>
       <Stack.Screen
         options={{
           title,
           headerRight: archivedOnly ? undefined : () => <HeaderButton icon="plus" label="Actividad propia" onPress={() => create()} />,
         }}
       />
-      {archivedOnly && data.hidden.length === 0 ? null : (
-        <SearchField value={query} onChangeText={setQuery} placeholder="Buscar actividad" />
-      )}
       {/* Above the list (1.8.2): under its 39 rows nobody saw it. */}
       {!archivedOnly && visible.length > 0 ? (
         <AppText variant="caption" style={styles.hint}>

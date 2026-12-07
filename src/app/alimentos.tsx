@@ -1,15 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard } from 'react-native';
 import { showSnackbar } from '@/components/Dialog';
+import { SearchField } from '@/components/SearchField';
 import { Sheet } from '@/components/Sheet';
 import {
   AppText,
   Button,
   EmptyState,
   HeaderButton,
-  Icon,
-  IconButton,
   ListGroup,
   ListRow,
   Loading,
@@ -25,7 +24,6 @@ import { kcalOf, macrosFor } from '@/domain/nutrition';
 import { localDateString } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
 import { useDb, useLoader } from '@/hooks/data';
-import { colors, radius, spacing, type } from '@/theme';
 
 /** «Añadir al desayuno», «Añadir a la comida»… */
 const ADD_TO: Record<Meal, string> = {
@@ -97,9 +95,8 @@ export default function FoodsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen top={<SearchField value={query} onChangeText={setQuery} placeholder="Buscar alimento" />} scrollKey={query}>
       {header}
-      <SearchField value={query} onChangeText={setQuery} placeholder="Buscar alimento" />
       {groups.map((group) => (
         <Section key={group.initial} label={group.initial}>
           <ListGroup>
@@ -191,51 +188,3 @@ function AddToMeal({ food, to, meal, onAdded }: { food: Food; to: PickTarget; me
     </>
   );
 }
-
-/** Search box: magnifier inside on the left, no label, and a cross to clear it. */
-function SearchField({
-  value,
-  onChangeText,
-  placeholder,
-}: {
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder: string;
-}) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <View style={[styles.search, focused && styles.searchFocused]}>
-      <Icon name="magnify" size={20} color={colors.muted} />
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        placeholder={placeholder}
-        placeholderTextColor={colors.muted}
-        returnKeyType="search"
-        autoCorrect={false}
-        style={styles.searchText}
-        accessibilityLabel={placeholder}
-      />
-      {value ? <IconButton icon="close" label="Borrar la búsqueda" size={20} color={colors.muted} onPress={() => onChangeText('')} /> : null}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 56,
-    backgroundColor: colors.cardAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.xs,
-  },
-  searchFocused: { borderWidth: 2, borderColor: colors.primary, margin: -1 },
-  searchText: { flex: 1, alignSelf: 'stretch', ...type.body, color: colors.text, paddingVertical: spacing.sm },
-});

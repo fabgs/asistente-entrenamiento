@@ -1,6 +1,6 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { FlatList, Platform, StyleSheet, View } from 'react-native';
-import { Divider, ExerciseIcon, ListRow } from '@/components/ui';
+import { Divider, ExerciseIcon, ListRow, PinnedTop } from '@/components/ui';
 import type { Exercise } from '@/db/repositories/exercises';
 import { useKeyboardSpace } from '@/hooks/keyboard';
 import { normalizeForSearch } from '@/domain/format';
@@ -24,14 +24,17 @@ export function sortByName(exercises: Exercise[]): Exercise[] {
  * The exercises of a catalog screen: each with the icon of its movement and its main muscles
  * underneath. It is the whole screen (it scrolls, so it replaces `Screen`) and draws only the rows
  * in view: with the big catalog (1.8.0) there are hundreds. The rows look like one `Card flush`.
- * `header` (the search field) and `footer` scroll with the list; `empty` shows when there is none.
- * They are elements, not components, so typing in the search field never remounts it.
+ * `header` (the search field) stays above the list (1.8.7; until then it scrolled away with it) and
+ * `footer` scrolls with it; `empty` shows when there is none. They are elements, not components, so
+ * typing in the search field never remounts it. `scrollKey` is what is searched: when it changes the
+ * list goes back to its start, where the first results are.
  */
 export function ExerciseList({
   exercises,
   muscles,
   onPress,
   header,
+  scrollKey,
   footer,
   empty,
 }: {
@@ -39,41 +42,51 @@ export function ExerciseList({
   muscles: Map<number, ExerciseMuscles>;
   onPress: (exercise: Exercise) => void;
   header: ReactElement;
+  scrollKey: string;
   footer?: ReactElement | null;
   empty: ReactElement;
 }) {
   const last = exercises.length - 1;
   // iOS draws the keyboard over the list: without room after them, its last rows cannot be reached.
   const keyboardSpace = useKeyboardSpace();
+  const list = useRef<FlatList<Exercise>>(null);
+  const lastKey = useRef(scrollKey);
+  useEffect(() => {
+    if (lastKey.current === scrollKey) return;
+    lastKey.current = scrollKey;
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [scrollKey]);
   return (
-    <FlatList
-      style={styles.list}
-      contentContainerStyle={keyboardSpace > 0 ? [styles.content, { paddingBottom: spacing.xxl + keyboardSpace }] : styles.content}
-      data={exercises}
-      keyExtractor={(exercise) => String(exercise.id)}
-      keyboardShouldPersistTaps="handled"
-      contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}
-      initialNumToRender={14}
-      ListHeaderComponent={header}
-      ListHeaderComponentStyle={styles.header}
-      ListFooterComponent={footer ?? undefined}
-      ListFooterComponentStyle={footer ? styles.footer : undefined}
-      ListEmptyComponent={empty}
-      renderItem={({ item, index }) => {
-        const own = muscles.get(item.id);
-        return (
-          <View style={[styles.row, index === 0 && styles.first, index === last && styles.last]}>
-            {index > 0 ? <Divider inset={72} /> : null}
-            <ListRow
-              onPress={() => onPress(item)}
-              left={<ExerciseIcon muscles={own} />}
-              title={item.name}
-              subtitle={own?.primary.length ? own.primary.map(muscleLabel).join(', ') : 'Sin músculos'}
-            />
-          </View>
-        );
-      }}
-    />
+    <View style={styles.list}>
+      <PinnedTop>{header}</PinnedTop>
+      <FlatList
+        ref={list}
+        style={styles.list}
+        contentContainerStyle={keyboardSpace > 0 ? [styles.content, { paddingBottom: spacing.xxl + keyboardSpace }] : styles.content}
+        data={exercises}
+        keyExtractor={(exercise) => String(exercise.id)}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}
+        initialNumToRender={14}
+        ListFooterComponent={footer ?? undefined}
+        ListFooterComponentStyle={footer ? styles.footer : undefined}
+        ListEmptyComponent={empty}
+        renderItem={({ item, index }) => {
+          const own = muscles.get(item.id);
+          return (
+            <View style={[styles.row, index === 0 && styles.first, index === last && styles.last]}>
+              {index > 0 ? <Divider inset={72} /> : null}
+              <ListRow
+                onPress={() => onPress(item)}
+                left={<ExerciseIcon muscles={own} />}
+                title={item.name}
+                subtitle={own?.primary.length ? own.primary.map(muscleLabel).join(', ') : 'Sin músculos'}
+              />
+            </View>
+          );
+        }}
+      />
+    </View>
   );
 }
 
@@ -90,7 +103,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     flexGrow: IOS ? 0 : 1,
   },
-  header: { marginBottom: spacing.xl },
   footer: { marginTop: spacing.xl },
   row: {
     backgroundColor: colors.card,

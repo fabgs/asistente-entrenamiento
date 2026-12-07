@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { MuscleWeekData } from '@/db/repositories/muscles';
 import type { MuscleMapMode } from '@/db/repositories/settings';
 import {
@@ -21,8 +21,9 @@ import {
 import type { Sex } from '@/domain/nutrition';
 import { countOf } from '@/domain/progress';
 import { colors, spacing } from '@/theme';
-import { BodyMap, HEAT } from './BodyMap';
-import { AppText, Card, ListGroup, ListRow, Row, RowIcon, Section, Segmented } from './ui';
+import { BodyMap, HEAT, type BodySide } from './BodyMap';
+import { Sheet } from './Sheet';
+import { AppText, Card, FloatingButton, IconButton, ListGroup, ListRow, Row, RowIcon, Section, Segmented } from './ui';
 
 /** Of each body (scale 0,6): front and back side by side fit a 360 dp screen inside a card. */
 const MAP_WIDTH = 120;
@@ -100,14 +101,12 @@ export function MuscleWeekSection({
     <Section label="Músculos" right={days ? lastWorkout : formatSetsOfPlan(doneTotal, plannedTotal, true)}>
       <Card>
         <Segmented options={MODES} value={mode} onChange={onModeChange} />
-        <BodyMap
+        <MuscleMap
+          title={days ? 'Últimos días' : 'Esta semana'}
           levels={days ? recency : muscleLevels(done)}
           sex={sex}
-          width={MAP_WIDTH}
           selected={selected?.[0] ?? null}
-          onPress={toggle}
-        />
-        <View style={styles.slot}>
+          onPress={toggle}>
           {selected ? (
             days ? (
               <DaysReading muscles={selected} lastWorked={week.lastWorked} today={today} />
@@ -134,7 +133,7 @@ export function MuscleWeekSection({
           ) : (
             <HeatLegend />
           )}
-        </View>
+        </MuscleMap>
       </Card>
       <ListGroup>
         <UnmappedRow ids={week.unmapped} />
@@ -154,12 +153,63 @@ export function SessionMusclesSection({ sets, sex }: { sets: MuscleSets; sex: Se
   return (
     <Section label="Músculos">
       <Card>
-        <BodyMap levels={muscleLevels(sets)} sex={sex} width={MAP_WIDTH} selected={selected?.[0] ?? null} onPress={toggle} />
-        <View style={styles.slot}>
+        <MuscleMap title="Músculos" levels={muscleLevels(sets)} sex={sex} selected={selected?.[0] ?? null} onPress={toggle}>
           {selected ? <Reading muscles={selected} done={sets} /> : <HeatLegend label="Series de este entreno, de ninguna a 10 o más" />}
-        </View>
+        </MuscleMap>
       </Card>
     </Section>
+  );
+}
+
+const SIDES: { value: BodySide; label: string }[] = [
+  { value: 'front', label: 'De frente' },
+  { value: 'back', label: 'De espalda' },
+];
+
+/**
+ * The body with its line of reading (`children`: the legend or the muscle tapped) and, in its corner,
+ * «Ampliar» (1.8.3): at 120 dp the small regions (the neck, a forearm, the obliques) are hard to hit,
+ * so a sheet shows one view at a time about twice as big, with the same selection and reading.
+ */
+function MuscleMap({
+  title,
+  levels,
+  sex,
+  selected,
+  onPress,
+  children,
+}: {
+  title: string;
+  levels: Partial<Record<Muscle, number>>;
+  sex: Sex;
+  selected: Muscle | null;
+  onPress: (muscles: Muscle[]) => void;
+  children: ReactNode;
+}) {
+  const [big, setBig] = useState(false);
+  const [side, setSide] = useState<BodySide>('front');
+  const window = useWindowDimensions();
+  // As tall as the sheet allows (85 % of the screen) under its title, the two views and the reading.
+  // The drawing is twice its width tall, less the room BodyMap takes back above and below (1/6).
+  const rest = 150 + 70 * window.fontScale;
+  const bigWidth = Math.round(Math.max(MAP_WIDTH, Math.min(window.width - 4 * spacing.lg, (window.height * 0.85 - rest) / 1.83)));
+  const close = () => setBig(false);
+
+  return (
+    <>
+      <View>
+        <BodyMap levels={levels} sex={sex} width={MAP_WIDTH} selected={selected} onPress={onPress} />
+        <View style={styles.corner}>
+          <FloatingButton icon="arrow-expand" label="Ampliar los músculos" onPress={() => setBig(true)} />
+        </View>
+      </View>
+      <View style={styles.slot}>{children}</View>
+      <Sheet visible={big} title={title} onClose={close} action={<IconButton icon="close" label="Cerrar" onPress={close} />}>
+        <Segmented options={SIDES} value={side} onChange={setSide} />
+        <BodyMap levels={levels} sex={sex} width={bigWidth} only={side} selected={selected} onPress={onPress} />
+        <View style={styles.slot}>{children}</View>
+      </Sheet>
+    </>
   );
 }
 
@@ -238,6 +288,8 @@ export function HeatLegend({
 const styles = StyleSheet.create({
   // Two lines of reading, so the card does not jump when a muscle is tapped.
   slot: { minHeight: 48, justifyContent: 'center' },
+  // Over the empty corner of the drawing, beside the head of the back view.
+  corner: { position: 'absolute', top: 0, right: 0 },
   reading: { gap: spacing.xs },
   center: { textAlign: 'center' },
   legend: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },

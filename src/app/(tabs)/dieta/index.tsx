@@ -23,8 +23,7 @@ import {
   Segmented,
   SwitchRow,
   HeaderActions,
-  HeaderTextButton,
-  TabHeaderButton,
+  IconButton,
   TextField,
   useBusy,
 } from '@/components/ui';
@@ -124,9 +123,10 @@ export default function DietScreen() {
       // The shopping list up here (1.8.1): at the end of the tab, nobody found it.
       headerRight: () => (
         <HeaderActions>
-          {/* With its word (1.8.2): the cart alone was found, but nobody was sure what it was. */}
-          <HeaderTextButton icon="cart-outline" title="Compra" label="Lista de la compra" onPress={() => router.push('/compra')} />
-          <TabHeaderButton icon="dots-vertical" label="Más acciones" onPress={() => openMenu.current()} />
+          {/* The cart alone (1.8.3): with its word (1.8.2) it crowded the title out of the centre on
+              the iPhone, and the ⋮ has it with its name. */}
+          <IconButton icon="cart-outline" label="Lista de la compra" onPress={() => router.push('/compra')} />
+          <IconButton icon="dots-vertical" label="Más acciones" onPress={() => openMenu.current()} />
         </HeaderActions>
       ),
     });

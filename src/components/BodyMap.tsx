@@ -51,11 +51,12 @@ export const HEAT = [colors.heat0, colors.heat1, colors.heat2, colors.heat3, col
 export const regionMuscles = (side: BodySide, slug: Slug): Muscle[] => REGIONS[side][slug] ?? [];
 
 const WIDTH = 200;
+const SIDES: readonly BodySide[] = ['front', 'back'];
 
 /**
- * Front and back of the body side by side, each region painted by the highest level (0–4) of its
- * muscles. Tapping a region passes its muscles; `selected` outlines the regions that hold it.
- * Head, hands, feet and joints are drawn as plain body and do nothing.
+ * Front and back of the body side by side (or `only` one of them, for a bigger drawing), each region
+ * painted by the highest level (0–4) of its muscles. Tapping a region passes its muscles; `selected`
+ * outlines the regions that hold it. Head, hands, feet and joints are drawn as plain body and do nothing.
  */
 export const BodyMap = memo(function BodyMap({
   levels,
@@ -63,6 +64,7 @@ export const BodyMap = memo(function BodyMap({
   width,
   selected = null,
   onPress,
+  only,
 }: {
   levels: Partial<Record<Muscle, number>>;
   sex: Sex;
@@ -70,6 +72,7 @@ export const BodyMap = memo(function BodyMap({
   width: number;
   selected?: Muscle | null;
   onPress?: (muscles: Muscle[], side: BodySide) => void;
+  only?: BodySide;
 }) {
   const partsOf = (side: BodySide): ExtendedBodyPart[] => [
     ...PLAIN.map((slug) => ({ slug, styles: { fill: colors.cardAlt, stroke: colors.card, strokeWidth: 2 } })),
@@ -88,8 +91,9 @@ export const BodyMap = memo(function BodyMap({
   ];
 
   return (
-    <View style={styles.row}>
-      {(['front', 'back'] as const).map((side) => (
+    // The drawing leaves room above the head and below the feet: a little of it is taken back.
+    <View style={[styles.row, { marginTop: -width / 10, marginBottom: -width / 15 }]}>
+      {(only ? [only] : SIDES).map((side) => (
         <View key={side} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Body
             data={partsOf(side)}
@@ -110,6 +114,5 @@ export const BodyMap = memo(function BodyMap({
 });
 
 const styles = StyleSheet.create({
-  // The drawing leaves room above the head and below the feet: a little of it is taken back.
-  row: { flexDirection: 'row', justifyContent: 'center', gap: spacing.lg, marginTop: -spacing.md, marginBottom: -spacing.sm },
+  row: { flexDirection: 'row', justifyContent: 'center', gap: spacing.lg },
 });

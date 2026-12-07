@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { Divider, ExerciseIcon, ListRow } from '@/components/ui';
 import type { Exercise } from '@/db/repositories/exercises';
+import { useKeyboardSpace } from '@/hooks/keyboard';
 import { normalizeForSearch } from '@/domain/format';
 import { muscleLabel, type ExerciseMuscles } from '@/domain/muscles';
 import { cardOutline, colors, radius, spacing } from '@/theme';
@@ -42,16 +43,16 @@ export function ExerciseList({
   empty: ReactElement;
 }) {
   const last = exercises.length - 1;
+  // iOS draws the keyboard over the list: without room after them, its last rows cannot be reached.
+  const keyboardSpace = useKeyboardSpace();
   return (
     <FlatList
       style={styles.list}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={keyboardSpace > 0 ? [styles.content, { paddingBottom: spacing.xxl + keyboardSpace }] : styles.content}
       data={exercises}
       keyExtractor={(exercise) => String(exercise.id)}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}
-      // iOS draws the keyboard over the list: without this its last rows cannot be reached (1.8.5).
-      automaticallyAdjustKeyboardInsets={IOS}
       initialNumToRender={14}
       ListHeaderComponent={header}
       ListHeaderComponentStyle={styles.header}

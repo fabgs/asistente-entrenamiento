@@ -1,14 +1,15 @@
 import type { CardioTracking } from './cardioPlan';
-import { cardioSport } from './cardioSport';
+import { cardioSport, type CardioSport } from './cardioSport';
 import { ISO_WEEKDAYS } from './schedule';
 import type { IsoWeekday } from './types';
 
 /**
  * The «Hoy» widget of the home screen (1.7.0, PLAN.md §6.3): what the widget needs to draw any day
  * without the app running. The plan is weekly, so the whole week goes in it and the widget picks its
- * day; what is done is of one date, and the widget forgets it when the day changes.
+ * day; what is done is of one date, and the widget forgets it when the day changes. Each icon has its
+ * drawable in Android (`ICONS` of TodayWidget.kt) and its symbol in the iPhone (`todaySymbols`).
  */
-export type WidgetIcon = 'dumbbell' | 'walk' | 'run' | 'hike' | 'bike' | 'swim' | 'row' | 'timer' | 'check' | 'sprint';
+export type WidgetIcon = 'dumbbell' | 'timer' | 'check' | 'sprint' | CardioSport;
 
 export interface WidgetItem {
   /** «r3» for a routine, «c7» for a cardio activity: what `done` names. */

@@ -34,6 +34,14 @@ private let busyMonday: [Thing] = [
   ("c7", "check", "Estiramientos", nil),
 ]
 
+/** The sports of the cardio catalog (1.8.6), a few at a time: a symbol the system lacks would leave its disc empty. */
+private let sports: [[Thing]] = [
+  [("s1", "ski", "Esquí", nil), ("s2", "surf", "Surf", nil), ("s3", "kayak", "Piragüismo", nil), ("s4", "skate", "Patinar", nil), ("s5", "stairs", "Escaladora", nil)],
+  [("s6", "climb", "Escalada", nil), ("s7", "soccer", "Fútbol", nil), ("s8", "basket", "Baloncesto", nil), ("s9", "tennis", "Tenis", nil), ("s10", "racket", "Pádel", "1 h")],
+  [("s11", "box", "Saco de boxeo", nil), ("s12", "martial", "Artes marciales", nil), ("s13", "dance", "Baile", nil), ("s14", "yoga", "Yoga", nil), ("s15", "stretch", "Estiramientos", nil)],
+  [("s16", "rope", "Comba", nil), ("s17", "hiit", "HIIT", "20 min"), ("s18", "nordic", "Marcha nórdica", nil)],
+]
+
 private func snapshot(_ days: [[Thing]], done: [String] = [], doneDate: String = "", colors: [String: String] = dark) -> TodaySnapshot {
   let json: [String: Any] = [
     "days": days.map { day in
@@ -90,7 +98,12 @@ struct RenderWidget {
 
     var busy = week
     busy[0] = busyMonday
-    let cases: [(String, TodayEntry)] = [
+    let sporty = sports.enumerated().map { index, day -> (String, TodayEntry) in
+      var days = week
+      days[0] = day
+      return ("9-deportes-\(index + 1)", entry(7, snapshot(days)))
+    }
+    let cases: [(String, TodayEntry)] = sporty + [
       ("1-uno", entry(5, snapshot(week))),
       ("2-dos", entry(3, snapshot(week))),
       ("3-uno-hecho-de-dos", entry(3, snapshot(week, done: ["r3"], doneDate: "2026-12-03"))),

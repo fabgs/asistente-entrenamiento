@@ -28,6 +28,7 @@ import type { WorkoutKind } from '@/domain/workoutKind';
 import { ISO_WEEKDAYS, isoWeekdayOf, localDateString, pickerStartDate, today, WEEKDAY_NAMES } from '@/domain/schedule';
 import type { IsoWeekday } from '@/domain/types';
 import { cardOutline, colors, maxFontScale, quietTypes, radius, spacing, switchThumb, type, unitSize, weight, type TypeName } from '@/theme';
+import { useKeyboardSpace } from '@/hooks/keyboard';
 import { setBottomBarHeight } from './layers';
 import { pickDate } from './datePick';
 
@@ -93,24 +94,23 @@ export function Screen({
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const frame = useRef<ComponentRef<typeof View>>(null);
   const [top, setTop] = useState<number>();
+  // iOS (1.8.6): room for the keyboard after the content. With a footer, the KeyboardAvoidingView does it.
+  const keyboardSpace = useKeyboardSpace();
   const content = [
     styles.screen,
     { gap: tight ? spacing.lg : spacing.xl },
-    footer ? { paddingBottom: spacing.lg } : null,
+    footer ? { paddingBottom: spacing.lg } : scroll && keyboardSpace > 0 ? { paddingBottom: spacing.xxl + keyboardSpace } : null,
     // iOS (1.6.1): content as tall as the screen plus the header's and the tab bar's insets would
     // scroll that much even when short.
     IOS && scroll ? { flexGrow: 0 } : null,
   ];
   const body = scroll ? (
     // iOS (1.5.6): the scroll keeps its content clear of the floating tab bar and the home indicator.
-    // And of the keyboard (1.8.5): Android shrinks the window, iOS draws the keyboard on top, and
-    // what was under it could not be scrolled to. With a footer, the KeyboardAvoidingView does it.
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"
-      contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}
-      automaticallyAdjustKeyboardInsets={IOS && !footer}>
+      contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}>
       {children}
     </ScrollView>
   ) : (
@@ -804,6 +804,25 @@ const SPORT_ICON: Record<CardioSport, IconName> = {
   bike: 'bike',
   swim: 'swim',
   row: 'rowing',
+  ski: 'ski',
+  surf: 'surfing',
+  kayak: 'kayaking',
+  skate: 'rollerblade',
+  stairs: 'stairs-up',
+  climb: 'carabiner',
+  soccer: 'soccer',
+  basket: 'basketball',
+  tennis: 'tennis',
+  racket: 'racquetball',
+  box: 'boxing-glove',
+  martial: 'karate',
+  dance: 'dance-ballroom',
+  yoga: 'meditation',
+  stretch: 'gymnastics',
+  rope: 'jump-rope',
+  hiit: 'lightning-bolt',
+  // A figure with two poles and no skis.
+  nordic: 'ski-cross-country',
   run: 'run',
   hike: 'hiking',
   walk: 'walk',

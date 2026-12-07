@@ -62,7 +62,9 @@ describe('widgetCardioIcon', () => {
     expect(widgetCardioIcon('Correr suave', 'gps')).toBe('run');
     expect(widgetCardioIcon('Senderismo', 'gps')).toBe('hike');
     expect(widgetCardioIcon('Elíptica', 'timer')).toBe('timer');
-    expect(widgetCardioIcon('Estiramientos', 'check')).toBe('check');
+    expect(widgetCardioIcon('Estiramientos', 'check')).toBe('stretch');
+    expect(widgetCardioIcon('Pádel', 'check')).toBe('racket');
+    expect(widgetCardioIcon('Mi deporte', 'check')).toBe('check');
     expect(widgetCardioIcon('Paseo', 'check')).toBe('walk');
   });
 

@@ -16,7 +16,6 @@ import {
   ListGroup,
   ListRow,
   Loading,
-  ROW_ICON_INSET,
   RowIcon,
   Screen,
   Section,
@@ -120,7 +119,8 @@ export default function DietScreen() {
   const openMenu = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     navigation.setOptions({
-      // The shopping list up here (1.8.1): at the end of the tab, nobody found it.
+      // The shopping list up here (1.8.1): at the end of the tab, nobody found it. Since 1.8.6 the
+      // rows down there are gone (the user: three ways in were too many); the ⋮ still names it.
       headerRight: () => (
         <HeaderActions>
           {/* The cart alone (1.8.3): with its word (1.8.2) it crowded the title out of the centre on
@@ -412,8 +412,7 @@ export default function DietScreen() {
             </Section>
           ) : null}
 
-          <ListGroup inset={ROW_ICON_INSET}>
-            <ListRow left={<RowIcon name="cart-outline" />} title="Lista de la compra" onPress={() => router.push('/compra')} />
+          <ListGroup>
             <ListRow left={<RowIcon name="history" />} title="Días anteriores" onPress={() => router.push('/comido')} />
           </ListGroup>
         </>
@@ -493,11 +492,6 @@ export default function DietScreen() {
               </Section>
             );
           })}
-
-          {/* Of the week as it is written here: the same row as in Hoy (1.7.0). */}
-          <ListGroup>
-            <ListRow left={<RowIcon name="cart-outline" />} title="Lista de la compra" onPress={() => router.push('/compra')} />
-          </ListGroup>
         </>
       )}
 

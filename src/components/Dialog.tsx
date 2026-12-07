@@ -33,6 +33,8 @@ interface Prompt {
   format?: (text: string) => string;
   /** Why the text cannot be accepted, said under the field when confirming; null accepts it. */
   validate?: (text: string) => string | null;
+  /** Another way to answer, under the field («Elegir con la rueda»): closes the prompt, which resolves null, and gets what was typed. */
+  other?: { text: string; icon?: IconName; onPress: (typed: string) => void };
   confirm: string;
   resolve: (text: string | null) => void;
 }
@@ -74,6 +76,7 @@ export function showPrompt(
     suffix?: string;
     format?: (text: string) => string;
     validate?: (text: string) => string | null;
+    other?: Prompt['other'];
     confirm?: string;
   },
 ): Promise<string | null> {
@@ -225,6 +228,21 @@ export function DialogHost() {
               suffix={request.suffix}
               autoFocus
             />
+            {request.other ? (
+              <Button
+                kind="text"
+                icon={request.other.icon}
+                title={request.other.text}
+                style={{ alignSelf: 'flex-start' }}
+                onPress={() => {
+                  const { other } = request;
+                  setRequest(null);
+                  // Before resolving: whoever asked knows by then that the answer comes the other way.
+                  other?.onPress(text);
+                  request.resolve(null);
+                }}
+              />
+            ) : null}
             <View style={styles.buttons}>
               <Button title={request.confirm} onPress={() => finish(text)} />
               <Button kind="secondary" title="Cancelar" onPress={() => finish(null)} />

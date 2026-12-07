@@ -1,6 +1,7 @@
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { pickDate } from '@/components/datePick';
 import { showDialog, showPrompt, showSnackbar } from '@/components/Dialog';
 import { LineChart } from '@/components/LineChart';
 import { MuscleWeekSection } from '@/components/MuscleWeek';
@@ -39,7 +40,7 @@ import { formatWeightDelta, goalLabel, missingForTargets } from '@/domain/bodyPr
 import { formatDateWithYear, formatNumber, formatShortDate, maskTypedDate, NBSP, parseTypedDate, typedDateOf } from '@/domain/format';
 import { countOf } from '@/domain/progress';
 import { ageOn, type Sex } from '@/domain/nutrition';
-import { localDateString } from '@/domain/schedule';
+import { localDateString, parseLocalDate, pickerStartDate } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
 import { colors, spacing } from '@/theme';
 
@@ -292,24 +293,50 @@ const shortDateWithYear = (iso: string) => `${formatShortDate(iso)} ${iso.slice(
 /**
  * The birth date, typed (1.8.2): day, month and year on the number pad, the bars put in as they come.
  * The wheels of the system (1.8.1) took the testers 10 to 25 moves and made one give up; the
- * calendar before them started in 2001 and went month by month. Null if cancelled.
+ * calendar before them started in 2001 and went month by month. Since 1.8.6 the wheels are back as
+ * the other way, «Elegir con la rueda» under the field: the user found the iPhone's wheel easy and
+ * asked for both. It opens on what was typed, if it is a date. Null if cancelled.
  */
-async function askBirthDate(value: string | null, today: string): Promise<string | null> {
-  const text = await showPrompt('Fecha de nacimiento', {
-    value: value ? typedDateOf(value) : '',
-    message: 'Escribe el día, el mes y el año.',
-    placeholder: 'DD/MM/AAAA',
-    keyboard: 'number',
-    format: maskTypedDate,
-    validate: (typed) => {
-      const parsed = parseTypedDate(typed, today);
-      return 'error' in parsed ? parsed.error : null;
-    },
+function askBirthDate(value: string | null, today: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    let wheel = false;
+    void showPrompt('Fecha de nacimiento', {
+      value: value ? typedDateOf(value) : '',
+      message: 'Escribe el día, el mes y el año.',
+      placeholder: 'DD/MM/AAAA',
+      keyboard: 'number',
+      format: maskTypedDate,
+      validate: (typed) => {
+        const parsed = parseTypedDate(typed, today);
+        return 'error' in parsed ? parsed.error : null;
+      },
+      other: {
+        text: 'Elegir con la rueda',
+        icon: 'gesture-swipe-vertical',
+        onPress: (typed) => {
+          wheel = true;
+          const parsed = parseTypedDate(typed, today);
+          pickDate({
+            value: pickerStartDate('iso' in parsed ? parsed.iso : value, WHEEL_STARTS_YEARS_AGO),
+            mode: 'date',
+            title: 'Fecha de nacimiento',
+            maximumDate: parseLocalDate(today),
+            wheels: true,
+            onPick: (date) => resolve(localDateString(date)),
+            onCancel: () => resolve(null),
+          });
+        },
+      },
+    }).then((text) => {
+      if (wheel) return;
+      const parsed = text === null ? null : parseTypedDate(text, today);
+      resolve(parsed && 'iso' in parsed ? parsed.iso : null);
+    });
   });
-  if (text === null) return null;
-  const parsed = parseTypedDate(text, today);
-  return 'iso' in parsed ? parsed.iso : null;
 }
+
+/** With no date yet, the wheel opens this many years back, not on today. */
+const WHEEL_STARTS_YEARS_AGO = 25;
 
 async function askHeight(): Promise<number | null> {
   const read = (typed: string) => {

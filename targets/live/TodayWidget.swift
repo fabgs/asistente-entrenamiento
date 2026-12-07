@@ -98,7 +98,40 @@ private let todaySymbols: [String: String] = [
   "timer": "timer",
   "check": "checkmark.circle",
   "sprint": "figure.run",
+  // The sports of the cardio catalog (1.8.6), as in SPORT_SYMBOL of src/domain/liveActivity.ts.
+  "ski": "figure.skiing.downhill",
+  "surf": "figure.surfing",
+  "kayak": "oar.2.crossed",
+  "skate": "figure.skating",
+  "stairs": "figure.stair.stepper",
+  "climb": "figure.climbing",
+  "soccer": "figure.soccer",
+  "basket": "figure.basketball",
+  "tennis": "figure.tennis",
+  "racket": "figure.racquetball",
+  "box": "figure.boxing",
+  "martial": "figure.martial.arts",
+  "dance": "figure.dance",
+  "yoga": "figure.yoga",
+  "stretch": "figure.flexibility",
+  "rope": "figure.jumprope",
+  "hiit": "figure.highintensity.intervaltraining",
+  "nordic": "figure.hiking",
 ]
+
+/**
+ * The symbol of an icon of the data. One the app knows and this widget does not (an older widget
+ * with a newer app) is the tick of what is only marked; and so is a symbol this iOS does not have,
+ * which would draw nothing.
+ */
+private func todaySymbol(_ icon: String) -> String {
+  let name = todaySymbols[icon] ?? "checkmark.circle"
+  #if canImport(UIKit)
+  return UIImage(systemName: name) == nil ? "checkmark.circle" : name
+  #else
+  return name
+  #endif
+}
 
 /** «#171B22» as its three parts; the fallback is the app's dark mode, until the app has written its own. */
 private func todayRGB(_ hex: String?, _ fallback: UInt32) -> (Double, Double, Double) {
@@ -379,7 +412,7 @@ struct TodayWidgetContent: View {
       // be lost on its full disc.
       Circle().fill(done ? palette.accent : palette.accent.opacity(0.16))
         .widgetAccentable()
-      Image(systemName: done ? "checkmark" : (todaySymbols[item.icon] ?? "dumbbell.fill"))
+      Image(systemName: done ? "checkmark" : todaySymbol(item.icon))
         .font(.system(size: size * 0.47, weight: .bold))
         .foregroundStyle(done ? palette.background : palette.accent)
     }

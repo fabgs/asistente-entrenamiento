@@ -17,7 +17,13 @@ export function DatePickerHost() {
   }, []);
 
   return (
-    <Sheet visible={request !== null} title={request?.title ?? ''} onClose={() => setRequest(null)}>
+    <Sheet
+      visible={request !== null}
+      title={request?.title ?? ''}
+      onClose={() => {
+        request?.onCancel?.();
+        setRequest(null);
+      }}>
       {request ? (
         <DateTimePicker
           value={draft}

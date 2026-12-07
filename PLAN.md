@@ -823,7 +823,7 @@ En [docs/pruebas.md](docs/pruebas.md): unitarias, integración, la lista manual 
 
 ## 16. Ideas futuras (fuera de alcance)
 
-En [docs/ideas.md](docs/ideas.md): cuentas, nube y social (2.x), el catálogo grande de ejercicios, EAS, el iPhone, rutas, fotos, músculos, dieta y lo descartado. Cuando una idea entra en una versión, pasa a §13.
+En [docs/ideas.md](docs/ideas.md): cuentas, nube y social (2.x), el catálogo grande de ejercicios, EAS, el iPhone, el reloj, rutas, fotos, músculos, dieta y lo descartado. Cuando una idea entra en una versión, pasa a §13.
 
 ---
 

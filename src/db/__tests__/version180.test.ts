@@ -95,7 +95,7 @@ describe('big exercise catalog (1.8.0, migration 21)', () => {
   it('is added to a backup made before it, and a backup made after it comes back as it was', async () => {
     const old = await createTestDb({ upTo: 20 });
     await importSeedBefore21(old);
-    const backup = await exportBackup(old, NOW);
+    const backup = await exportBefore22(old);
     expect(backup.schemaVersion).toBe(20);
     expect(backup.tables.exercise).toHaveLength(22);
 
@@ -145,7 +145,7 @@ describe('archived activities of the cardio catalog (1.8.0, migration 21)', () =
 
     const old = await createTestDb({ upTo: 20 });
     await importSeedBefore21(old);
-    await restoreBackup(other, await exportBackup(old, NOW));
+    await restoreBackup(other, await exportBefore22(old));
     expect(await hiddenCardioPresets(other)).toEqual([]);
   });
 
@@ -158,6 +158,15 @@ describe('archived activities of the cardio catalog (1.8.0, migration 21)', () =
     expect(await hiddenCardioPresets(db)).toEqual(['Yoga']);
   });
 });
+
+/** The copy a database of before 1.8.4 made: without the shopping list of now, which it does not have. */
+async function exportBefore22(db: Db) {
+  await db.execAsync('CREATE TABLE shopping_item (id INTEGER PRIMARY KEY)');
+  const backup = await exportBackup(db, NOW);
+  await db.execAsync('DROP TABLE shopping_item');
+  delete backup.tables.shopping_item;
+  return backup;
+}
 
 /** The Excel test data as a database of version 20 had it: the seed of today minus the catalog. */
 async function importSeedBefore21(db: Db) {

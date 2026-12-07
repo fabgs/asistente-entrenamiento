@@ -141,6 +141,21 @@ export const EXERCISE_CATALOG = [
  * Append-only list: never edit a migration that has shipped, add a new one instead.
  * The index + 1 is stored in PRAGMA user_version.
  */
+/**
+ * The shopping list of before 1.8.4 as the list of now: every food the plans have for the chosen
+ * weekdays, to buy. Only for whoever was in the middle of a shop (something ticked), in migration 22
+ * and on restoring a copy older than it; the ticked ones are then marked as bought.
+ */
+export const SHOPPING_FROM_PLAN = `
+  INSERT INTO shopping_item (food_id, state, changed_at)
+  SELECT d.food_id, 'pending', CAST(strftime('%s', 'now') AS INTEGER) * 1000
+  FROM diet_item d
+  WHERE d.plan_id IS NULL
+    AND instr((SELECT shopping_days FROM settings WHERE id = 1), CAST(d.weekday AS TEXT)) > 0
+  GROUP BY d.food_id
+  HAVING SUM(d.grams) > 0
+`;
+
 export const MIGRATIONS: string[] = [
   `
   CREATE TABLE profile (
@@ -490,6 +505,23 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE settings ADD COLUMN cardio_hidden TEXT NOT NULL DEFAULT '[]';
   ${EXERCISE_CATALOG}
+  `,
+  // The shopping list is the user's (1.8.4): what they put in it, a food (its amount still comes
+  // from the plans) or a text written by hand; `bought` once bought and, for a food of the plan,
+  // `home` when «Preparar la compra» left it out. Whoever had ticks keeps the list they saw; the
+  // rest start with it empty.
+  `
+  CREATE TABLE shopping_item (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    food_id INTEGER UNIQUE REFERENCES food(id) ON DELETE CASCADE,
+    name TEXT,
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'bought', 'home')),
+    changed_at INTEGER NOT NULL,
+    CHECK ((food_id IS NULL) <> (name IS NULL))
+  );
+  ${SHOPPING_FROM_PLAN.replace('GROUP BY', 'AND EXISTS (SELECT 1 FROM shopping_tick) GROUP BY')};
+  UPDATE shopping_item SET state = 'bought' WHERE food_id IN (SELECT food_id FROM shopping_tick);
+  DROP TABLE shopping_tick;
   `,
 ];
 

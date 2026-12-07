@@ -6,6 +6,7 @@ import {
   EXERCISE_MUSCLE_FIXES,
   EXERCISE_PAIR_DEFAULTS,
   FOOD_NAME_FIXES,
+  SHOPPING_FROM_PLAN,
   SPRINT_FUSED_WEAK,
   SPRINT_TRACKING_DEFAULTS,
 } from './migrations';
@@ -33,8 +34,8 @@ export const BACKUP_TABLES = [
   'photo',
   'weight_change',
   'food',
-  // The foods ticked in the shopping list.
-  'shopping_tick',
+  // The shopping list: what is to buy, what was bought and what was left at home.
+  'shopping_item',
   // Before the foods of its plans, and those before what was ticked of them.
   'diet_plan',
   'diet_item',
@@ -166,6 +167,12 @@ export async function restoreBackup(db: Db, backup: Backup): Promise<void> {
     if (backup.schemaVersion < 16) await db.execAsync(SPRINT_FUSED_WEAK);
     if (backup.schemaVersion < 19) await db.execAsync(EXERCISE_MUSCLE_FIXES);
     if (backup.schemaVersion < 21) await db.execAsync(EXERCISE_CATALOG);
+    // A copy of before the list was the user's: as migration 22, the list it showed if it had ticks.
+    const ticks = backup.schemaVersion < 22 ? ((backup.tables as Record<string, Row[] | undefined>).shopping_tick ?? []) : [];
+    if (ticks.length > 0) {
+      await db.execAsync(SHOPPING_FROM_PLAN);
+      for (const tick of ticks) await db.runAsync("UPDATE shopping_item SET state = 'bought' WHERE food_id = ?", tick.food_id);
+    }
     // Restored data is real data: developer mode must not wipe it on the next install.
     await db.runAsync('UPDATE settings SET dev_mode = 0 WHERE id = 1');
   });

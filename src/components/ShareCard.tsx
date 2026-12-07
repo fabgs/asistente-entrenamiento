@@ -338,6 +338,7 @@ export function WalkStory({
   photo,
   onMapReady,
   onPhotoReady,
+  drawnScale,
 }: {
   ref?: StoryRef;
   width: number;
@@ -350,6 +351,8 @@ export function WalkStory({
   photo?: StoryPhoto | null;
   onMapReady?: () => void;
   onPhotoReady?: () => void;
+  /** The scale the preview draws it at: see RouteMap. */
+  drawnScale?: number;
 }) {
   const u = width / 360;
   const pad = FRAMES[format].pad * u;
@@ -394,6 +397,7 @@ export function WalkStory({
             lineWidth={4.7 * u * k}
             overTiles={<MapFade width={width} frame={frame} u={u} />}
             onTilesLoaded={onMapReady}
+            drawnScale={drawnScale}
           />
           {/* The map's clipped bottom edge leaves a light line under the fade. */}
           <View style={{ position: 'absolute', left: 0, right: 0, top: (frame.map - 1) * u, height: 2 * u, backgroundColor: colors.bg }} />

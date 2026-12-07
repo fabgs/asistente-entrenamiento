@@ -19,7 +19,9 @@ const PHOTO_MARK = 24;
  * fractions of a dp, and the layout rounds where a view starts from its own position but where it
  * ends from its position on the screen: under a parent that does not start on a whole pixel (the
  * preview of the share image, centred), some columns ended a pixel before the next one started and
- * the background showed through as a line.
+ * the background showed through as a line. A map drawn smaller than it is laid out (that same
+ * preview: `drawnScale`, 1.8.4) needs that much more, or its pixel becomes a part of one and the
+ * line is back, as it was on the iPhone.
  */
 const TILE_BLEED = 1 / PixelRatio.get();
 
@@ -56,6 +58,7 @@ export function RouteMap({
   traces = [],
   maxScale,
   label,
+  drawnScale = 1,
 }: {
   segments: LatLon[][];
   height?: number;
@@ -100,6 +103,8 @@ export function RouteMap({
   maxScale?: number;
   /** What a screen reader says instead of «Mapa de la ruta». */
   label?: string;
+  /** The scale a parent draws it at (the preview of the share image), so tiles still overlap by a pixel of the screen. */
+  drawnScale?: number;
 }) {
   const { ref, onLayout, width } = useLayoutSize();
   const points = segments.flat();
@@ -141,6 +146,7 @@ export function RouteMap({
             colors={palette}
             traces={traces}
             maxScale={maxScale}
+            tileBleed={TILE_BLEED / Math.min(1, Math.max(drawnScale, 0.1))}
           />
         </Pressable>
       ) : null}
@@ -172,6 +178,7 @@ function MapContent({
   colors,
   traces,
   maxScale,
+  tileBleed,
 }: {
   segments: LatLon[][];
   points: LatLon[];
@@ -195,6 +202,7 @@ function MapContent({
   colors: Palette;
   traces: LatLon[][];
   maxScale?: number;
+  tileBleed: number;
 }) {
   const { top = 0, bottom = 0, left = 0, right = 0 } = fitInset;
   const fitted = exactFit
@@ -230,7 +238,7 @@ function MapContent({
         <MapTile
           key={`${t.zoom}/${t.x}/${t.y}/${t.left}`}
           tile={t}
-          bleed={TILE_BLEED}
+          bleed={tileBleed}
           onSettled={onTilesLoaded ? () => setSettled((n) => n + 1) : undefined}
           onKept={onKept ? () => setSaved((n) => n + 1) : undefined}
         />

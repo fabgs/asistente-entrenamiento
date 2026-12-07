@@ -276,6 +276,7 @@ export default function ShareScreen() {
         photo={storyPhoto}
         onMapReady={captured ? markReady : undefined}
         onPhotoReady={captured ? markReady : undefined}
+        drawnScale={scale}
       />
     ) : (
       <WorkoutStory

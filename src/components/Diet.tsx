@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { DietItem, DietLogEntry } from '@/db/repositories/diet';
 import { formatNumber, NBSP } from '@/domain/format';
 import { deviation, macrosFor, type Deviation, type FoodPer100g, type Macros, type NutritionTargets } from '@/domain/nutrition';
-import { shoppingAmount, type ShoppingRow as ShoppingListRow } from '@/domain/shopping';
+import { shoppingAmount, type ReviewRow } from '@/domain/shopping';
 import type { IsoWeekday } from '@/domain/types';
 import { colors, spacing } from '@/theme';
 import { AppText, Button, Card, CheckMark, DayPicker, Divider, Figure, Icon, NumberRow, ProgressBar, SectionLabel, Value } from './ui';
@@ -214,11 +214,10 @@ export function TickRow({
 }
 
 /**
- * A food of the shopping list (1.7.0): the whole row ticks it as bought. A square check, not the circle
- * of Hoy: on these same names the circle means «eaten». It stays where it is once ticked, so the next
- * one does not slide under the finger.
+ * A food of «Preparar la compra» (the shopping list itself until 1.8.4): the whole row ticks it as
+ * missing. A square check, not the circle of Hoy: on these same names the circle means «eaten».
  */
-export function ShoppingRow({ row, onToggle }: { row: ShoppingListRow; onToggle: () => void }) {
+export function ShoppingRow({ row, onToggle }: { row: ReviewRow; onToggle: () => void }) {
   const { value, unit } = shoppingAmount(row.grams);
   return (
     <Pressable
@@ -228,13 +227,13 @@ export function ShoppingRow({ row, onToggle }: { row: ShoppingListRow; onToggle:
       }}
       android_ripple={{ color: colors.pressed }}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: row.bought }}
+      accessibilityState={{ checked: row.checked }}
       accessibilityLabel={`${row.name}, ${value} ${unit === 'kg' ? 'kilos' : 'gramos'}`}
       style={styles.shoppingRow}>
       <View style={styles.shoppingCheck}>
-        <CheckMark done={row.bought} />
+        <CheckMark done={row.checked} />
       </View>
-      <AppText variant="rowTitle" numberOfLines={2} style={[{ flex: 1 }, row.bought && { color: colors.muted }]}>
+      <AppText variant="rowTitle" numberOfLines={2} style={[{ flex: 1 }, !row.checked && { color: colors.muted }]}>
         {row.name}
       </AppText>
       <Figure value={value} unit={unit} />

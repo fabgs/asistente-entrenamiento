@@ -50,6 +50,8 @@ export function ExerciseList({
       keyExtractor={(exercise) => String(exercise.id)}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}
+      // iOS draws the keyboard over the list: without this its last rows cannot be reached (1.8.5).
+      automaticallyAdjustKeyboardInsets={IOS}
       initialNumToRender={14}
       ListHeaderComponent={header}
       ListHeaderComponentStyle={styles.header}

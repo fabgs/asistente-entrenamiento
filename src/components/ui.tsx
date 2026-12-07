@@ -103,11 +103,14 @@ export function Screen({
   ];
   const body = scroll ? (
     // iOS (1.5.6): the scroll keeps its content clear of the floating tab bar and the home indicator.
+    // And of the keyboard (1.8.5): Android shrinks the window, iOS draws the keyboard on top, and
+    // what was under it could not be scrolled to. With a footer, the KeyboardAvoidingView does it.
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"
-      contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}>
+      contentInsetAdjustmentBehavior={IOS ? 'automatic' : undefined}
+      automaticallyAdjustKeyboardInsets={IOS && !footer}>
       {children}
     </ScrollView>
   ) : (

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Keyboard, Share, View } from 'react-native';
 import { showActions, showSnackbar } from '@/components/Dialog';
 import { SearchField } from '@/components/SearchField';
 import { ShoppingDisc, ShoppingGrid, useShoppingColumns } from '@/components/Shopping';
@@ -85,7 +85,8 @@ export default function ShoppingScreen() {
 
   const submit = () => {
     const written = resolveWritten(query, data.entries, data.foods);
-    if (!written) return;
+    // The key on an empty box closes the keyboard: it stays up after each thing added, and an iPhone has no Back.
+    if (!written) return Keyboard.dismiss();
     if (!written.listed) return void add(written.target, written.name);
     setQuery('');
     setNotice(`${written.name} ya estaba en la lista`);

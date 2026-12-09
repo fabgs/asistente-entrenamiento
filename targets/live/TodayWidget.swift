@@ -194,16 +194,19 @@ private func todayCapital(_ text: String) -> String {
 
 struct TodayWidgetView: View {
   @Environment(\.widgetFamily) private var family
+  @Environment(\.widgetRenderingMode) private var rendering
   let entry: TodayEntry
 
   var body: some View {
     let palette = TodayPalette(entry.snapshot?.colors)
+    // A tinted or clear home screen: iOS draws the shapes in one colour.
+    let flat = rendering != .fullColor
     if #available(iOS 17.0, *) {
       // The widget's background is its container's, and the margins are the system's.
-      TodayWidgetContent(entry: entry, family: family, palette: palette)
+      TodayWidgetContent(entry: entry, family: family, palette: palette, flat: flat)
         .containerBackground(for: .widget) { TodayBackground(palette: palette) }
     } else {
-      TodayWidgetContent(entry: entry, family: family, palette: palette)
+      TodayWidgetContent(entry: entry, family: family, palette: palette, flat: flat)
         .padding(16)
         .background(TodayBackground(palette: palette))
     }
@@ -220,6 +223,8 @@ struct TodayWidgetContent: View {
   let entry: TodayEntry
   let family: WidgetFamily
   let palette: TodayPalette
+  /** Drawn by its shapes only, in one colour (a tinted or clear home screen): see `icon`. */
+  var flat = false
 
   private func plan(on date: Date) -> [TodaySnapshot.Item] {
     guard let days = entry.snapshot?.days else { return [] }
@@ -405,16 +410,20 @@ struct TodayWidgetContent: View {
       .widgetAccentable()
   }
 
-  /** The icon on a disc of the accent colour; done, the disc is full and the icon a tick. */
+  /**
+   * The icon on a disc of the accent colour; done, the disc is full and the icon a tick. On a tinted
+   * or clear home screen iOS keeps only the opacity of each thing and paints it in one colour: the
+   * tick on its full disc came out as a blank disc (the user's screenshots, 2026-12-09). There the
+   * disc is always the faint one, with the tick or the icon on it.
+   */
   private func icon(_ item: TodaySnapshot.Item, done: Bool, size: CGFloat) -> some View {
-    ZStack {
-      // Only the disc takes the tint of a tinted home screen: with the icon in it too, the tick would
-      // be lost on its full disc.
-      Circle().fill(done ? palette.accent : palette.accent.opacity(0.16))
+    let full = done && !flat
+    return ZStack {
+      Circle().fill(full ? palette.accent : palette.accent.opacity(flat ? 0.24 : 0.16))
         .widgetAccentable()
       Image(systemName: done ? "checkmark" : todaySymbol(item.icon))
         .font(.system(size: size * 0.47, weight: .bold))
-        .foregroundStyle(done ? palette.background : palette.accent)
+        .foregroundStyle(full ? palette.background : palette.accent)
     }
     .frame(width: size, height: size)
   }

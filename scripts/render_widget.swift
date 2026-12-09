@@ -69,21 +69,22 @@ private func entry(_ day: Int, _ snapshot: TodaySnapshot?) -> TodayEntry {
   TodayEntry(date: date(day), snapshot: snapshot, message: snapshot?.restText ?? "Abre Entreno para ver tu día")
 }
 
-private func widget(_ entry: TodayEntry, _ family: WidgetFamily, _ width: CGFloat, _ height: CGFloat) -> some View {
+private func widget(_ entry: TodayEntry, _ family: WidgetFamily, _ width: CGFloat, _ height: CGFloat, flat: Bool) -> some View {
   let palette = TodayPalette(entry.snapshot?.colors)
   // The sizes of an iPhone 16 and the margins iOS gives a widget.
-  return TodayWidgetContent(entry: entry, family: family, palette: palette)
+  return TodayWidgetContent(entry: entry, family: family, palette: palette, flat: flat)
     .padding(16)
     .frame(width: width, height: height)
     .background(TodayBackground(palette: palette))
     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 }
 
-private func sheet(_ entry: TodayEntry) -> some View {
+/** `flat`: what the widget draws on a tinted or clear home screen, here still with its own colours. */
+private func sheet(_ entry: TodayEntry, flat: Bool) -> some View {
   HStack(alignment: .top, spacing: 24) {
-    widget(entry, .systemSmall, 158, 158)
-    widget(entry, .systemMedium, 338, 158)
-    widget(entry, .systemLarge, 338, 354)
+    widget(entry, .systemSmall, 158, 158, flat: flat)
+    widget(entry, .systemMedium, 338, 158, flat: flat)
+    widget(entry, .systemLarge, 338, 354, flat: flat)
   }
   .padding(24)
   .background(Color(red: 0.62, green: 0.36, blue: 0.16))
@@ -112,9 +113,10 @@ struct RenderWidget {
       ("6-cinco", entry(7, snapshot(busy))),
       ("7-sin-datos", entry(5, nil)),
       ("8-claro", entry(3, snapshot(week, done: ["r3"], doneDate: "2026-12-03", colors: light))),
+      ("10-tintado-uno-hecho", entry(3, snapshot(week, done: ["r3"], doneDate: "2026-12-03"))),
     ]
     for (name, entry) in cases {
-      let renderer = ImageRenderer(content: sheet(entry))
+      let renderer = ImageRenderer(content: sheet(entry, flat: name.hasPrefix("10-")))
       renderer.scale = 2
       let url = folder.appendingPathComponent(name + ".png")
       guard

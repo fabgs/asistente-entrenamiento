@@ -1,11 +1,13 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { showActions } from '@/components/Dialog';
 import { LineChart } from '@/components/LineChart';
 import {
   AppText,
   Card,
   EmptyState,
+  HeaderButton,
   ListGroup,
   ListRow,
   Loading,
@@ -97,7 +99,21 @@ export default function ExerciseProgressScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: exercise.name }} />
+      <Stack.Screen
+        options={{
+          title: exercise.name,
+          // The way back to its editor (1.8.8): the name, the muscles, the increment.
+          headerRight: () => (
+            <HeaderButton
+              icon="dots-vertical"
+              label="Más acciones"
+              onPress={() =>
+                showActions([{ text: 'Editar ejercicio', icon: 'pencil-outline', onPress: () => router.push(`/ejercicio/${exercise.id}`) }])
+              }
+            />
+          ),
+        }}
+      />
       <MuscleTags muscles={muscles} />
 
       {sessions.length === 0 ? (

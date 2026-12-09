@@ -5,14 +5,18 @@ import {
   exerciseBest,
   liftedKg,
   longestWalkText,
+  mostTrained,
   sessionHasRecord,
+  sessionsBefore,
   usualUnit,
   walkRecords,
   workoutsPerWeek,
+  yearMonths,
   type ExerciseBest,
   type RecordSet,
   type WalkRecords,
   type WalkRow,
+  type YearMonth,
 } from '@/domain/records';
 import type { ExerciseType, RepUnit } from '@/domain/types';
 import {
@@ -46,7 +50,11 @@ export interface ExerciseRecordRow {
   type: ExerciseType;
   pair: boolean;
   unit: RepUnit;
+  /** For the search of the list of Progreso (searchExercises). */
+  equipment: string | null;
   best: ExerciseBest;
+  /** Workouts with the exercise before the one of its best set (latestRecords). */
+  sessionsBefore: number;
   /** The weight of its slot now (an exercise of the routines); undefined for the others. */
   slotWeightKg?: number | null;
 }
@@ -70,9 +78,11 @@ export interface RecordsData {
   walks: WalkRecords[];
 }
 
-/** Everything of Récords (PLAN.md §6.6), up to `today`. */
-export async function loadRecords(db: Db, today: string): Promise<RecordsData> {
-  const sets = (
+type LoadedSet = RecordSet & { pair: boolean };
+
+/** Every work set of the finished workouts. */
+async function recordSets(db: Db): Promise<LoadedSet[]> {
+  return (
     await db.getAllAsync<Omit<RecordSet, 'imported'> & { imported: number; pair: number }>(
       `SELECT s.exercise_id AS exerciseId, s.session_id AS sessionId, w.date, w.started_at AS startedAt, w.imported,
               COALESCE(rs.unit, 'reps') AS unit, s.weight_kg AS weightKg, s.reps,
@@ -84,6 +94,11 @@ export async function loadRecords(db: Db, today: string): Promise<RecordsData> {
        WHERE w.status = 'finished' AND s.is_warmup = 0 AND s.reps > 0`,
     )
   ).map((r) => ({ ...r, imported: bool(r.imported), pair: bool(r.pair) }));
+}
+
+/** Everything of Récords (PLAN.md §6.6), up to `today`. */
+export async function loadRecords(db: Db, today: string): Promise<RecordsData> {
+  const sets = await recordSets(db);
   const workouts = await db.getFirstAsync<{ workouts: number; imported: number | null; since: string | null }>(
     `SELECT COUNT(*) AS workouts, SUM(imported) AS imported, MIN(date) AS since FROM workout_session WHERE status = 'finished'`,
   );
@@ -121,9 +136,11 @@ export async function loadRecords(db: Db, today: string): Promise<RecordsData> {
 
 async function exerciseRecords(db: Db, sets: RecordSet[]): Promise<Pick<RecordsData, 'routines' | 'others'>> {
   const exercises = new Map(
-    (await db.getAllAsync<{ id: number; name: string; type: ExerciseType; pair: number }>('SELECT id, name, type, pair FROM exercise')).map(
-      (e) => [e.id, e],
-    ),
+    (
+      await db.getAllAsync<{ id: number; name: string; type: ExerciseType; pair: number; equipment: string | null }>(
+        'SELECT id, name, type, pair, equipment FROM exercise',
+      )
+    ).map((e) => [e.id, e]),
   );
   const setsOf = new Map<number, RecordSet[]>();
   for (const set of sets) {
@@ -134,9 +151,20 @@ async function exerciseRecords(db: Db, sets: RecordSet[]): Promise<Pick<RecordsD
 
   const row = (exerciseId: number, unit: RepUnit, slotWeightKg?: number | null): ExerciseRecordRow | null => {
     const exercise = exercises.get(exerciseId);
-    const best = exerciseBest(setsOf.get(exerciseId) ?? [], unit);
+    const own = setsOf.get(exerciseId) ?? [];
+    const best = exerciseBest(own, unit);
     if (!exercise || !best) return null;
-    return { exerciseId, name: exercise.name, type: exercise.type, pair: bool(exercise.pair), unit, best, slotWeightKg };
+    return {
+      exerciseId,
+      name: exercise.name,
+      type: exercise.type,
+      pair: bool(exercise.pair),
+      unit,
+      equipment: exercise.equipment,
+      best,
+      sessionsBefore: sessionsBefore(own, unit, best.sessionId),
+      slotWeightKg,
+    };
   };
 
   // In the order of Rutinas and of their exercises; an exercise in two routines, at its first place.
@@ -155,6 +183,64 @@ async function exerciseRecords(db: Db, sets: RecordSet[]): Promise<Pick<RecordsD
     .filter((r): r is ExerciseRecordRow => r !== null)
     .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
   return { routines, others };
+}
+
+/**
+ * The exercises with sets and their best one (1.8.8), for the list of Progreso: those of the active
+ * routines, in their order, and the others, alphabetically. Without the times or the walks of Récords.
+ */
+export async function loadExerciseRecords(db: Db): Promise<Pick<RecordsData, 'routines' | 'others'>> {
+  return exerciseRecords(db, await recordSets(db));
+}
+
+/** How many exercises have a set in a finished workout: what the row «Progreso por ejercicio» says. */
+export async function trainedExerciseCount(db: Db): Promise<number> {
+  const row = await db.getFirstAsync<{ count: number }>(
+    `SELECT COUNT(DISTINCT s.exercise_id) AS count
+     FROM set_log s JOIN workout_session w ON w.id = s.session_id JOIN exercise e ON e.id = s.exercise_id
+     WHERE w.status = 'finished' AND s.is_warmup = 0 AND s.reps > 0`,
+  );
+  return row?.count ?? 0;
+}
+
+export interface YearRecords {
+  totals: { workouts: number; sets: number; reps: number; kg: number; perWeek: number };
+  months: YearMonth[];
+  /** The exercises whose best set, of all time, is of this year; the latest first. */
+  bests: ExerciseRecordRow[];
+  mostTrained: { exerciseId: number; name: string; sessions: number }[];
+  walks: WalkRecords[];
+}
+
+const MOST_TRAINED = 5;
+
+/** One year of Récords (1.8.8, PLAN.md §6.6): `year` as «2025». */
+export async function loadYearRecords(db: Db, year: string, today: string): Promise<YearRecords> {
+  const sets = await recordSets(db);
+  const ofYear = sets.filter((s) => s.date.startsWith(`${year}-`));
+  const dates = (
+    await db.getAllAsync<{ date: string }>(`SELECT date FROM workout_session WHERE status = 'finished' AND substr(date, 1, 4) = ?`, year)
+  ).map((r) => r.date);
+  const first = await db.getFirstAsync<{ since: string | null }>(`SELECT MIN(date) AS since FROM workout_session WHERE status = 'finished'`);
+  const { routines, others } = await exerciseRecords(db, sets);
+  const rows = [...routines, ...others];
+  const names = new Map(rows.map((r) => [r.exerciseId, r.name]));
+  return {
+    totals: {
+      workouts: dates.length,
+      sets: ofYear.length,
+      reps: ofYear.reduce((sum, s) => sum + (s.unit === 'reps' ? s.reps : 0), 0),
+      kg: liftedKg(ofYear),
+      perWeek: workoutsPerWeek(dates.length, year, first?.since ?? `${year}-01-01`, today),
+    },
+    months: yearMonths(dates, ofYear, year),
+    bests: rows.filter((r) => r.best.date.startsWith(`${year}-`)).sort((a, b) => (a.best.date < b.best.date ? 1 : a.best.date > b.best.date ? -1 : 0)),
+    mostTrained: mostTrained(ofYear, MOST_TRAINED).flatMap((m) => {
+      const name = names.get(m.exerciseId);
+      return name === undefined ? [] : [{ ...m, name }];
+    }),
+    walks: walkRecords((await walkRows(db)).filter((w) => w.date.startsWith(`${year}-`))),
+  };
 }
 
 async function timeRecords(db: Db): Promise<RecordsData['times']> {

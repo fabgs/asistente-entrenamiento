@@ -308,3 +308,71 @@ export function longestWalkText(walk: WalkRow, walks: readonly WalkRow[]): strin
   const km = (m: number) => `${fixed(m / 1000, 2)}${NBSP}km`;
   return `Nuevo récord de distancia · ${km(metres)} · antes ${km(longest)}`;
 }
+
+/**
+ * The lists of exercises with their best set (1.8.8, PLAN.md §6.6): «Últimos récords» in Récords and
+ * the screen of one year.
+ */
+
+/** How many workouts with the exercise in `unit` there were before the one of `sessionId`. */
+export function sessionsBefore(sets: readonly RecordSet[], unit: RepUnit, sessionId: number): number {
+  const startedAt = sets.find((s) => s.sessionId === sessionId)?.startedAt;
+  if (startedAt === undefined) return 0;
+  return new Set(sets.filter((s) => s.unit === unit && s.startedAt < startedAt).map((s) => s.sessionId)).size;
+}
+
+/**
+ * The exercises whose best set is the most recent, newest first; among those of one day, as they come.
+ * Only with RECORD_MIN_SESSIONS workouts before it, as the «Nuevo récord» notice: the first days of
+ * an exercise are always its best, and one tried yesterday would head the list.
+ */
+export function latestRecords<R extends { best: ExerciseBest; sessionsBefore: number }>(rows: readonly R[], count: number): R[] {
+  return rows
+    .filter((r) => r.sessionsBefore >= RECORD_MIN_SESSIONS)
+    .sort((a, b) => (a.best.date < b.best.date ? 1 : a.best.date > b.best.date ? -1 : 0))
+    .slice(0, count);
+}
+
+export interface YearMonth {
+  /** 1 = January. */
+  month: number;
+  workouts: number;
+  sets: number;
+  kg: number;
+}
+
+/** The months of `year` with a workout, in order: how many, their work sets and their kilos moved. */
+export function yearMonths(workoutDates: readonly string[], sets: readonly (LiftedSet & { date: string })[], year: string): YearMonth[] {
+  const months = new Map<number, YearMonth>();
+  const monthOf = (date: string) => (date.startsWith(`${year}-`) ? Number(date.slice(5, 7)) : null);
+  for (const date of workoutDates) {
+    const month = monthOf(date);
+    if (month === null) continue;
+    const row = months.get(month) ?? { month, workouts: 0, sets: 0, kg: 0 };
+    row.workouts += 1;
+    months.set(month, row);
+  }
+  for (const set of sets) {
+    const month = monthOf(set.date);
+    const row = month === null ? undefined : months.get(month);
+    if (!row) continue;
+    row.sets += 1;
+    row.kg += liftedKg([set]);
+  }
+  return [...months.values()].sort((a, b) => a.month - b.month);
+}
+
+/** The exercises done in the most workouts, most first; with as many, the one with more sets. */
+export function mostTrained(sets: readonly Pick<RecordSet, 'exerciseId' | 'sessionId'>[], count: number): { exerciseId: number; sessions: number }[] {
+  const byExercise = new Map<number, { sessions: Set<number>; sets: number }>();
+  for (const set of sets) {
+    const entry = byExercise.get(set.exerciseId) ?? { sessions: new Set<number>(), sets: 0 };
+    entry.sessions.add(set.sessionId);
+    entry.sets += 1;
+    byExercise.set(set.exerciseId, entry);
+  }
+  return [...byExercise]
+    .sort((a, b) => b[1].sessions.size - a[1].sessions.size || b[1].sets - a[1].sets)
+    .slice(0, count)
+    .map(([exerciseId, entry]) => ({ exerciseId, sessions: entry.sessions.size }));
+}

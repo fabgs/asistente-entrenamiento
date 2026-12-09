@@ -137,6 +137,8 @@ export default function RootLayout() {
           <Stack.Screen name="cardio" options={{ title: 'Cardio semanal' }} />
           <Stack.Screen name="cardio/actividad/[id]" options={{ title: 'Actividad' }} />
           <Stack.Screen name="cardio/catalogo" options={{ ...solidHeader, title: 'Añadir actividad' }} />
+          {/* `solidHeader` (1.8.8): the list of Progreso keeps its search field fixed too. */}
+          <Stack.Screen name="progreso/index" options={{ ...solidHeader, title: 'Progreso' }} />
           <Stack.Screen name="progreso/[id]" options={{ title: 'Progreso' }} />
           <Stack.Screen name="alimentos" options={{ ...solidHeader, title: 'Alimentos' }} />
           <Stack.Screen name="alimento/[id]" options={{ title: 'Alimento' }} />
@@ -148,6 +150,8 @@ export default function RootLayout() {
           <Stack.Screen name="pesos" options={{ title: 'Pesajes' }} />
           <Stack.Screen name="musculos" options={{ title: 'Músculos' }} />
           <Stack.Screen name="records" options={{ title: 'Récords' }} />
+          {/* Its title is its year: the screen sets it from the first frame. */}
+          <Stack.Screen name="records/[year]" options={{ title: '' }} />
           <Stack.Screen name="objetivos" options={{ title: 'Objetivos del día' }} />
           <Stack.Screen name="ajustes" options={{ title: 'Ajustes' }} />
           <Stack.Screen name="cifrado" options={{ title: 'Cifrar las copias' }} />

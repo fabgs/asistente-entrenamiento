@@ -22,6 +22,7 @@ import {
 } from '@/components/ui';
 import { listCardio, type CardioActivity } from '@/db/repositories/cardio';
 import { listExercises } from '@/db/repositories/exercises';
+import { trainedExerciseCount } from '@/db/repositories/records';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
 import { createRoutine, listRoutines, listSlots, type Routine, type Slot } from '@/db/repositories/routines';
 import { listOpenChanges } from '@/db/repositories/weightChanges';
@@ -66,6 +67,7 @@ export default function RoutinesScreen() {
       openChanges: await listOpenChanges(db),
       muscles: await allExerciseMuscles(db),
       exerciseCount: (await listExercises(db)).length,
+      trainedCount: await trainedExerciseCount(db),
     };
   });
 
@@ -102,6 +104,13 @@ export default function RoutinesScreen() {
     <ListGroup inset={ROW_ICON_INSET}>
       <ListRow left={<RowIcon name="format-list-bulleted" />} title="Catálogo de ejercicios" right={String(data.exerciseCount)} onPress={() => router.push('/ejercicios')} />
       <ListRow left={<RowIcon name="human" />} title="Series por músculo" onPress={() => router.push('/musculos')} />
+      {/* Here too (1.8.8): whoever wants to see how an exercise goes looks for it in Rutinas first. */}
+      <ListRow
+        left={<RowIcon name="chart-line" />}
+        title="Progreso por ejercicio"
+        right={data.trainedCount > 0 ? String(data.trainedCount) : undefined}
+        onPress={() => router.push('/progreso')}
+      />
     </ListGroup>
   );
 

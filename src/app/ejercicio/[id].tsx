@@ -10,6 +10,7 @@ import {
   Button,
   EmptyState,
   HeaderButton,
+  RowIcon,
   ListGroup,
   ListRow,
   Loading,
@@ -258,6 +259,7 @@ function ExerciseForm({
                   label="Más acciones"
                   onPress={() =>
                     showActions([
+                      ...(lastTime ? [{ text: 'Ver progreso', icon: 'chart-line' as const, onPress: () => router.push(`/progreso/${exercise.id}`) }] : []),
                       archived
                         ? { text: 'Recuperar ejercicio', icon: 'archive-arrow-up-outline', onPress: restore }
                         : { text: 'Archivar ejercicio', icon: 'archive-outline', onPress: archive },
@@ -269,6 +271,19 @@ function ExerciseForm({
       />
       {archived ? (
         <AppText variant="secondary">Archivado: no sale en el catálogo ni al elegir ejercicios. Recupéralo desde el menú de arriba.</AppText>
+      ) : null}
+
+      {/* Up here (1.8.8), as in the exercise of a routine: at the end, under the notes and called
+          «Últimas sesiones», nobody who came for the progress found it. */}
+      {lastTime ? (
+        <ListGroup>
+          <ListRow
+            left={<RowIcon name="chart-line" />}
+            title="Ver progreso"
+            subtitle={`Última vez: ${lastTime}`}
+            onPress={() => router.push(`/progreso/${exercise.id}`)}
+          />
+        </ListGroup>
       ) : null}
       <View style={styles.fields}>
         <TextField
@@ -338,16 +353,6 @@ function ExerciseForm({
       </ListGroup>
 
       <TextField label="Notas" value={notes} onChangeText={setNotes} multiline />
-
-      {lastTime ? (
-        <ListGroup>
-          <ListRow
-            title="Últimas sesiones"
-            subtitle={lastTime}
-            onPress={() => router.push(`/progreso/${exercise.id}`)}
-          />
-        </ListGroup>
-      ) : null}
 
       <MusclePickerSheet
         visible={picking !== null}

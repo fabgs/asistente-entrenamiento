@@ -4,16 +4,20 @@ import {
   exerciseBest,
   formatLifted,
   formatRecordDate,
+  latestRecords,
   liftedFigure,
   liftedKg,
   longestWalkText,
+  mostTrained,
   recordOf,
   recordReading,
   recordText,
   sessionHasRecord,
+  sessionsBefore,
   usualUnit,
   walkRecords,
   workoutsPerWeek,
+  yearMonths,
   type ExerciseBest,
   type LiftedSet,
   type RecordSet,
@@ -333,5 +337,93 @@ describe('the longest walk', () => {
     expect(longestWalkText(walk(6, 9), [...usual.slice(1), walk(7, 4, 'correr')])).toBeNull();
     expect(longestWalkText(walk(6, 9), [...usual, walk(7, 12)])).toBe('Nuevo récord de distancia · 9,00 km · antes 6,90 km');
     expect(longestWalkText(walk(6, 9), [...usual, walk(6, 9)])).not.toBeNull();
+  });
+});
+
+describe('the lists of exercises (1.8.8)', () => {
+  it('counts the workouts before the one of the best set, in its unit', () => {
+    const sets = [
+      set(1, '2026-10-01', 30, 8),
+      set(1, '2026-10-01', 30, 7),
+      set(2, '2026-10-08', null, 40, { unit: 'seconds' }),
+      set(3, '2026-10-15', 35, 8),
+      set(4, '2026-10-22', 40, 6),
+      set(5, '2026-10-29', 37.5, 8),
+    ];
+    expect(sessionsBefore(sets, 'reps', 4)).toBe(2);
+    expect(sessionsBefore(sets, 'reps', 1)).toBe(0);
+    expect(sessionsBefore(sets, 'seconds', 4)).toBe(1);
+    expect(sessionsBefore(sets, 'reps', 99)).toBe(0);
+  });
+
+  const row = (name: string, date: string, before: number) => ({
+    name,
+    sessionsBefore: before,
+    best: { kind: 'load', kg: 40, reps: 8, date, sessionId: 1, imported: false } satisfies ExerciseBest,
+  });
+
+  it('gives the latest records, newest first, and only of exercises with three workouts before', () => {
+    const rows = [
+      row('Press banca', '2026-11-02', 12),
+      row('Curl nuevo', '2026-12-08', 2),
+      row('Sentadilla', '2026-12-01', 3),
+      row('Remo', '2026-12-01', 9),
+      row('Dominadas', '2025-06-10', 40),
+    ];
+    expect(latestRecords(rows, 3).map((r) => r.name)).toEqual(['Sentadilla', 'Remo', 'Press banca']);
+    expect(latestRecords(rows, 10).map((r) => r.name)).toEqual(['Sentadilla', 'Remo', 'Press banca', 'Dominadas']);
+    expect(latestRecords([row('Curl nuevo', '2026-12-08', 0)], 3)).toEqual([]);
+    expect(rows[0].name).toBe('Press banca');
+  });
+
+  it('splits a year in its months with a workout: how many, their work sets and their kilos', () => {
+    const lifted = (date: string, weightKg: number | null, reps: number, over: Partial<LiftedSet> = {}) => ({
+      date,
+      unit: 'reps' as const,
+      weightKg,
+      reps,
+      pair: false,
+      ...over,
+    });
+    const months = yearMonths(
+      ['2025-12-30', '2026-01-05', '2026-01-07', '2026-03-02', '2027-01-01'],
+      [
+        lifted('2025-12-30', 100, 5),
+        lifted('2026-01-05', 40, 10),
+        lifted('2026-01-05', 10, 12, { pair: true }),
+        lifted('2026-01-07', null, 12),
+        lifted('2026-03-02', 20, 30, { unit: 'seconds' }),
+        lifted('2026-03-02', 50, 4),
+        lifted('2026-04-01', 50, 4),
+      ],
+      '2026',
+    );
+    expect(months).toEqual([
+      { month: 1, workouts: 2, sets: 3, kg: 640 },
+      { month: 3, workouts: 1, sets: 2, kg: 200 },
+    ]);
+    expect(yearMonths([], [], '2026')).toEqual([]);
+  });
+
+  it('ranks the most trained by workouts, then by sets', () => {
+    const done = (exerciseId: number, sessionId: number) => ({ exerciseId, sessionId });
+    const sets = [
+      done(1, 1),
+      done(1, 1),
+      done(1, 2),
+      done(2, 1),
+      done(2, 2),
+      done(2, 3),
+      done(3, 1),
+      done(3, 1),
+      done(3, 1),
+      done(3, 2),
+    ];
+    expect(mostTrained(sets, 2)).toEqual([
+      { exerciseId: 2, sessions: 3 },
+      { exerciseId: 3, sessions: 2 },
+    ]);
+    expect(mostTrained(sets, 5)).toHaveLength(3);
+    expect(mostTrained([], 5)).toEqual([]);
   });
 });

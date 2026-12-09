@@ -1,36 +1,25 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import type { ReactNode } from 'react';
-import {
-  AppText,
-  EmptyState,
-  ExerciseIcon,
-  Figure,
-  ListGroup,
-  ListRow,
-  Loading,
-  ROW_ICON_INSET,
-  Screen,
-  Section,
-  Stat,
-  StatRow,
-} from '@/components/ui';
+import { router } from 'expo-router';
+import { ExerciseRecords, WalkSections } from '@/components/RecordRows';
+import { AppText, EmptyState, Figure, ListGroup, ListRow, Loading, RowIcon, Screen, Section, Stat, StatRow } from '@/components/ui';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
-import { loadRecords, type ExerciseRecordRow } from '@/db/repositories/records';
-import { formatClock, formatDateWithYear, formatMinutes, formatNumber } from '@/domain/format';
-import type { ExerciseMuscles } from '@/domain/muscles';
+import { loadRecords } from '@/db/repositories/records';
+import { formatDateWithYear, formatMinutes, formatNumber } from '@/domain/format';
 import { countOf } from '@/domain/progress';
-import { formatLifted, formatRecordDate, liftedFigure, recordReading } from '@/domain/records';
+import { formatLifted, formatRecordDate, latestRecords, liftedFigure } from '@/domain/records';
 import { localDateString } from '@/domain/schedule';
 import { formatOverPlan, formatRest } from '@/domain/workoutTimes';
 import { useLoader } from '@/hooks/data';
 
+/** How many exercises «Últimos récords» shows; the rest are in the list of Progreso. */
+const LATEST = 3;
+
 /**
- * Récords (PLAN.md §6.6, 1.4.7), from Perfil: totals of all time and by year, the best set of each
- * exercise of the routines, the times of the workouts and the walks. With `?otros=1`, the best set
- * of the exercises in no routine. No celebrations: the date of a record says if it is recent.
+ * Récords (PLAN.md §6.6, 1.4.7), from Perfil: totals of all time and by year (each year opens its own
+ * screen, 1.8.8), the latest best sets, the times of the workouts and the walks. The best set of
+ * every exercise was a list of 22 rows here until 1.8.8: it is the list of Progreso now, with a
+ * search field. No celebrations: the date of a record says if it is recent.
  */
 export default function RecordsScreen() {
-  const { otros } = useLocalSearchParams<{ otros?: string }>();
   const { data } = useLoader(async (db) => {
     const today = localDateString(new Date());
     return { today, records: await loadRecords(db, today), muscles: await allExerciseMuscles(db) };
@@ -38,15 +27,6 @@ export default function RecordsScreen() {
 
   if (!data) return <Loading />;
   const { today, records, muscles } = data;
-
-  if (otros === '1') {
-    return (
-      <Screen>
-        <Stack.Screen options={{ title: 'Otros ejercicios' }} />
-        <ExerciseRecords rows={records.others} muscles={muscles} today={today} />
-      </Screen>
-    );
-  }
 
   const { totals, years, times, walks } = records;
   if (totals.workouts === 0) {
@@ -57,6 +37,8 @@ export default function RecordsScreen() {
     );
   }
 
+  const exercises = [...records.routines, ...records.others];
+  const latest = latestRecords(exercises, LATEST);
   const hasTimes = times.routines.length > 0 || times.warmup !== null || times.rests.medianMs !== null;
 
   return (
@@ -99,22 +81,22 @@ export default function RecordsScreen() {
                   </AppText>
                 }
                 right={<Figure value={formatNumber(y.perWeek, 1)} caption="por semana" />}
+                onPress={() => router.push(`/records/${y.year}`)}
               />
             ))}
           </ListGroup>
         </Section>
       ) : null}
 
-      {records.routines.length > 0 || records.others.length > 0 ? (
-        <Section label="Tus rutinas">
-          <ExerciseRecords rows={records.routines} muscles={muscles} today={today}>
-            {records.others.length > 0 ? (
-              <ListRow
-                title="Otros ejercicios"
-                right={String(records.others.length)}
-                onPress={() => router.push({ pathname: '/records', params: { otros: '1' } })}
-              />
-            ) : null}
+      {exercises.length > 0 ? (
+        <Section label={latest.length > 0 ? 'Últimos récords' : 'Ejercicios'}>
+          <ExerciseRecords rows={latest} muscles={muscles} today={today}>
+            <ListRow
+              left={<RowIcon name="chart-line" />}
+              title="Todos los ejercicios"
+              right={String(exercises.length)}
+              onPress={() => router.push('/progreso')}
+            />
           </ExerciseRecords>
         </Section>
       ) : null}
@@ -151,72 +133,7 @@ export default function RecordsScreen() {
         </Section>
       ) : null}
 
-      {walks.map((walk) => (
-        <Section key={walk.name + walk.since} label={walk.name}>
-          <ListGroup>
-            <ListRow
-              title="Total"
-              subtitle={`${countOf(walk.count, 'vez', 'veces')} desde el ${formatRecordDate(walk.since, today)}`}
-              right={<Figure value={formatNumber(walk.totalM / 1000, 1)} unit="km" />}
-            />
-            {walk.longest ? (
-              <ListRow
-                title="Más larga"
-                subtitle={formatRecordDate(walk.longest.date, today)}
-                right={<Figure value={formatNumber(walk.longest.distanceM / 1000, 1)} unit="km" />}
-                onPress={() => router.push(`/cardio-sesion/${walk.longest!.sessionId}`)}
-              />
-            ) : null}
-            {walk.bestKm ? (
-              <ListRow
-                title="Mejor km"
-                subtitle={formatRecordDate(walk.bestKm.date, today)}
-                right={<Figure value={formatClock(Math.round(walk.bestKm.seconds) * 1000)} unit="/km" />}
-                onPress={() => router.push(`/cardio-sesion/${walk.bestKm!.sessionId}`)}
-              />
-            ) : null}
-          </ListGroup>
-        </Section>
-      ))}
+      <WalkSections walks={walks} today={today} />
     </Screen>
-  );
-}
-
-/** One row per exercise with its best set; each opens its progress. */
-function ExerciseRecords({
-  rows,
-  muscles,
-  today,
-  children,
-}: {
-  rows: ExerciseRecordRow[];
-  muscles: Map<number, ExerciseMuscles>;
-  today: string;
-  children?: ReactNode;
-}) {
-  return (
-    <ListGroup inset={ROW_ICON_INSET}>
-      {rows.map((row) => {
-        const { figure, subtitle } = recordReading({ ...row, bodyweight: row.type === 'bodyweight' }, today);
-        return (
-          <ListRow
-            key={row.exerciseId}
-            left={<ExerciseIcon muscles={muscles.get(row.exerciseId)} />}
-            title={row.name}
-            subtitle={
-              // «8 reps · 12 mar 2025 · ahora lastre 15 kg · Importado» does not fit in one line (three with the large font).
-              subtitle ? (
-                <AppText variant="secondary" numberOfLines={3}>
-                  {subtitle}
-                </AppText>
-              ) : undefined
-            }
-            right={<Figure {...figure} />}
-            onPress={() => router.push(`/progreso/${row.exerciseId}`)}
-          />
-        );
-      })}
-      {children}
-    </ListGroup>
   );
 }

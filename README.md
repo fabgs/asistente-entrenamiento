@@ -76,4 +76,4 @@ GitHub compila la app de iPhone sin firmar ([.github/workflows/ios.yml](.github/
 
 **Actividad en directo** (1.5.7): la cuenta atrás del descanso, «Entreno en curso», las Fases, los sprints y la caminata (tiempo, distancia y ritmo) salen en la pantalla de bloqueo y en la Dynamic Island. Se activa en Ajustes del iPhone → Entreno → Actividades en directo (viene activada).
 
-**De momento, en iPhone no hay**: burbuja (iOS no la permite), pitido de salida ni GPS del chip en los sprints, ni parar un sprint con los botones de volumen. El fin del descanso es una notificación normal: con el iPhone en silencio, solo vibra. Durante una caminata no cierres la app deslizándola: iOS corta el GPS.
+**De momento, en iPhone no hay**: burbuja (iOS no la permite), GPS del chip en los sprints (el pitido de salida llega con la 1.8.8), ni parar un sprint con los botones de volumen. El fin del descanso es una notificación normal: con el iPhone en silencio, solo vibra. Durante una caminata no cierres la app deslizándola: iOS corta el GPS.

@@ -75,8 +75,9 @@ export function setShowWhenLocked(on: boolean): void {
 }
 
 /**
- * The sprint start beep at `goAt` (epoch ms), played by the app itself: an alarm wakes it 2 s before,
- * even with the screen locked or the app killed. Idempotent for the same start.
+ * The sprint start beep at `goAt` (epoch ms), played by the app itself: on Android an alarm wakes it
+ * 2 s before, even with the screen locked or the app killed; on iOS (1.8.8) an audio engine runs
+ * until it sounds, so the app must still be alive. Idempotent for the same start.
  */
 export function scheduleSprintBeep(goAt: number): void {
   native?.scheduleSprintBeep?.(goAt);

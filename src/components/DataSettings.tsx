@@ -175,14 +175,18 @@ function confirmDeleteUnused(count: number, onDelete: () => Promise<void>): void
   );
 }
 
-function confirmRestore(backup: Backup): Promise<boolean> {
+/**
+ * Asks, and restores with the dialog still up («Restaurando la copia…»): it takes seconds and
+ * replaces everything under the screens. Resolves when it is over, or cancelled.
+ */
+function confirmRestore(backup: Backup, work: () => Promise<void>): Promise<void> {
   const date = formatDateWithYear(localDateString(new Date(backup.exportedAt)));
   // What it holds, so that an empty copy (one uploaded by a new phone) is not restored unawares.
   const contents = copyContents(backup.tables.workout_session?.length ?? 0, backup.tables.cardio_session?.length ?? 0);
-  return new Promise((resolve) =>
+  return new Promise((resolve, reject) =>
     showDialog('¿Restaurar la copia?', `Todos tus datos se sustituyen por los de la copia del ${date}, que ${contents}.`, [
-      { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
-      { text: 'Restaurar', style: 'destructive', onPress: () => resolve(true) },
+      { text: 'Cancelar', style: 'cancel', onPress: () => resolve() },
+      { text: 'Restaurar', style: 'destructive', busy: { text: 'Restaurando la copia…', work: () => work().then(resolve, reject) } },
     ]),
   );
 }
@@ -276,10 +280,12 @@ export function BackupSection({
   /** `githubSha`: the copy in GitHub the text is, when it comes from there. */
   const restore = async (text: string | null, githubSha?: string | null) => {
     const opened = text === null ? null : await openAskingPassword(text);
-    if (!opened || !(await confirmRestore(opened.backup))) return;
-    await restoreFrom(db, opened, githubSha);
-    await onReplaced();
-    showSnackbar('Datos restaurados');
+    if (!opened) return;
+    await confirmRestore(opened.backup, async () => {
+      await restoreFrom(db, opened, githubSha);
+      await onReplaced();
+      showSnackbar('Datos restaurados');
+    });
   };
 
   const restoreFromGithub = () =>

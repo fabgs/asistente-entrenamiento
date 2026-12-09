@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing } from '@/theme';
 import { getBottomInset, onBottomInset } from './layers';
@@ -9,6 +9,11 @@ export interface DialogButton {
   text: string;
   style?: 'default' | 'cancel' | 'destructive';
   onPress?: () => void;
+  /**
+   * Instead of `onPress`, for what takes seconds and replaces what is on screen (bringing a copy):
+   * the dialog stays, with a spinner and `text` and no way out, until `work` ends.
+   */
+  busy?: { text: string; work: () => Promise<void> };
 }
 
 export interface SheetAction {
@@ -151,11 +156,14 @@ export function DialogHost() {
   const [request, setRequest] = useState<Request | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** What a `busy` button is doing; the dialog cannot be left meanwhile. */
+  const [working, setWorking] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   useEffect(() => {
     present = (r) => {
       if (r?.kind === 'prompt') setText(r.value);
       setError(null);
+      setWorking(null);
       setRequest(r);
     };
     return () => {
@@ -261,9 +269,37 @@ export function DialogHost() {
     ...actions.filter((b) => b.style === 'destructive'),
   ];
   const close = (button?: DialogButton) => {
+    if (working !== null) return;
+    if (button?.busy) {
+      // The same dialog (and the same Modal: iOS does not open one while another closes) until it ends.
+      setWorking(button.busy.text);
+      void button.busy
+        .work()
+        .catch(() => undefined)
+        .finally(() => {
+          setWorking(null);
+          setRequest((current) => (current === request ? null : current));
+        });
+      return;
+    }
     setRequest(null);
     button?.onPress?.();
   };
+
+  if (working !== null) {
+    return (
+      <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={() => undefined}>
+        <View style={styles.backdrop}>
+          <View style={[styles.dialog, styles.working]} accessibilityLiveRegion="polite">
+            <ActivityIndicator color={colors.primary} size="large" />
+            <AppText variant="rowTitle" style={styles.workingText}>
+              {working}
+            </AppText>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={() => close(cancel)}>
@@ -297,6 +333,8 @@ const styles = StyleSheet.create({
   top: { justifyContent: 'flex-start' },
   dialog: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.xl, gap: spacing.md },
   buttons: { gap: spacing.sm, marginTop: spacing.sm },
+  working: { alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xxl },
+  workingText: { textAlign: 'center' },
   sheetBackdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: spacing.sm },
   sheetTitle: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },

@@ -51,9 +51,13 @@ function ask(db: Db, copy: NewerCopy): void {
   const bring: DialogButton = {
     text: copy.kind === 'offer' ? 'Traer' : 'Traer la otra',
     style: copy.kind === 'offer' ? 'default' : 'destructive',
-    onPress: () => void bringIt(db, copy),
+    busy: { text: 'Trayendo los datos del otro móvil…', work: () => bringIt(db, copy) },
   };
-  const keep: DialogButton = { text: 'Subir la de este', style: 'destructive', onPress: () => void keepThis(db) };
+  const keep: DialogButton = {
+    text: 'Subir la de este',
+    style: 'destructive',
+    busy: { text: 'Subiendo la copia de este móvil…', work: () => keepThis(db) },
+  };
   showDialog('Hay una copia más nueva', message, copy.kind === 'offer' ? [later, bring] : [later, keep, bring]);
 }
 

@@ -17,8 +17,9 @@ struct CardioActivityRecord: Record {
  * The app's own native module on iOS: the key of the encrypted copies (1.5.5; without it a copy made
  * on Android cannot be opened here), since 1.5.7 the Live Activity, through the same functions
  * Android uses for its fixed notification (LiveActivities.swift), and since 1.7.1 the data of the
- * «Hoy» widget (TodayWidgetStore.swift). The sprint beep, the GPS chip and
- * the volume buttons are Android only; the JS side does nothing when a function is missing.
+ * «Hoy» widget (TodayWidgetStore.swift) and, since 1.8.8, the start beep of the sprints
+ * (SprintBeep.swift). The GPS chip and the volume buttons are Android only; the JS side does
+ * nothing when a function is missing.
  */
 public class RestTimerModule: Module {
   public func definition() -> ModuleDefinition {
@@ -47,6 +48,15 @@ public class RestTimerModule: Module {
 
     Function("stopSprintRunning") {
       LiveActivities.shared.stopSprint()
+    }
+
+    // The start beep of the sprints at `goAt` (epoch ms), played by the app itself (1.8.8).
+    Function("scheduleSprintBeep") { (goAt: Double) in
+      SprintBeep.shared.schedule(goAt: goAt)
+    }
+
+    Function("cancelSprintBeep") {
+      SprintBeep.shared.cancel()
     }
 
     Function("showCardioActivity") { (walk: CardioActivityRecord) in

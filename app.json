@@ -2,14 +2,14 @@
   "expo": {
     "name": "Entreno",
     "slug": "entreno",
-    "version": "1.8.8",
+    "version": "1.8.9",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "entreno",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.fabgs.entreno",
-      "buildNumber": "48",
+      "buildNumber": "49",
       "supportsTablet": false,
       "infoPlist": {
         "NSPhotoLibraryAddUsageDescription": "Entreno guarda en tus fotos las imágenes para compartir y las fotos que haces con la cámara.",
@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.fabgs.entreno",
-      "versionCode": 48,
+      "versionCode": 49,
       "adaptiveIcon": {
         "backgroundColor": "#0E1116",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

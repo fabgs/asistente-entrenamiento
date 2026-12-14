@@ -13,6 +13,7 @@ import {
   EditableTitle,
   EmptyState,
   Figure,
+  FloatingButton,
   HeaderActions,
   IconButton,
   ListGroup,
@@ -42,6 +43,10 @@ import { dismissRouteAlert } from '@/services/routeAlert';
 import { spacing } from '@/theme';
 
 const MIN = 60_000;
+
+/** The route full screen, as a walk's map opens (1.8.9). */
+const openMap = (routeId: number, mode?: '3d') =>
+  router.push({ pathname: '/mis-rutas/mapa/[id]', params: { id: String(routeId), ...(mode ? { modo: mode } : {}) } });
 /** Near an hour the axis may reach it, and «1:02:00» does not fit in its margin. */
 const HOURS_FROM_MIN = 55;
 
@@ -191,7 +196,19 @@ export default function RouteScreen() {
       </View>
       {route.segments.flat().length >= 2 ? (
         <View style={{ gap: spacing.xs }}>
-          <RouteMap segments={route.segments} height={240} photos={places} onKept={setMapKept} />
+          <RouteMap
+            segments={route.segments}
+            height={240}
+            photos={places}
+            onKept={setMapKept}
+            onPress={() => openMap(route.id)}
+            corner={
+              <>
+                <FloatingButton text="3D" label="Ver la ruta en 3D" onPress={() => openMap(route.id, '3d')} />
+                <FloatingButton icon="arrow-expand" label="Ampliar el mapa" onPress={() => openMap(route.id)} />
+              </>
+            }
+          />
           <AppText variant="caption">
             {mapKept === null ? ' ' : mapKept ? 'Mapa guardado: lo verás sin cobertura' : 'El mapa se guarda al verlo con conexión'}
           </AppText>

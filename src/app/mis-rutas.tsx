@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { showDialog, showPrompt, showSnackbar } from '@/components/Dialog';
+import { showBusy, showDialog, showPrompt, showSnackbar } from '@/components/Dialog';
 import { openRoute, RouteRow } from '@/components/Routes';
 import { AddRow, AppText, Button, EmptyState, ListGroup, ListRow, Loading, ROW_ICON_INSET, RowIcon, Screen } from '@/components/ui';
 import { importGpxRoute, routeList } from '@/db/repositories/routes';
@@ -7,7 +7,7 @@ import { GpxError } from '@/domain/gpx';
 import { countOf } from '@/domain/progress';
 import { localDateString } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
-import { pickGpx } from '@/services/gpx';
+import { pickGpxFile, readGpx } from '@/services/gpx';
 
 /**
  * Mis rutas (PLAN.md §6.8, 1.4.8), from Historial → Cardio: the walks saved as routes, the one walked
@@ -18,19 +18,24 @@ export default function RoutesScreen() {
   const db = useDb();
   const { data } = useLoader(async (db) => ({ today: localDateString(new Date()), items: await routeList(db) }));
 
-  /** A GPX from Wikiloc and the like: checked, named (its own name, editable) and opened. */
+  /**
+   * A GPX from Wikiloc and the like: checked, named (its own name, editable) and opened. Reading a
+   * long one takes seconds, and so may saving it: both say so (1.8.9).
+   */
   const importGpx = async () => {
     let picked;
     try {
-      picked = await pickGpx();
+      const file = await pickGpxFile();
+      if (!file) return;
+      picked = await showBusy('Leyendo el GPX…', () => readGpx(file));
     } catch (e) {
       showDialog('No se pudo importar', e instanceof GpxError ? e.message : 'No se pudo leer el fichero.');
       return;
     }
-    if (!picked) return;
     const name = await showPrompt('Nombre de la ruta', { value: picked.name, maxLength: 40, confirm: 'Guardar' });
     if (name === null) return;
-    const { routeId, count } = await importGpxRoute(db, picked.track, name.trim() || picked.name);
+    const { track, name: own } = picked;
+    const { routeId, count } = await showBusy('Guardando la ruta…', () => importGpxRoute(db, track, name.trim() || own));
     openRoute(routeId);
     if (count > 0) showSnackbar(`Ruta importada · la has hecho ${countOf(count, 'vez', 'veces')}`);
   };

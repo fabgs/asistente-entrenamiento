@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { SystemModeFollower } from '@/components/Appearance';
 import { CopySync, offerNewerCopy } from '@/components/CopySync';
 import { DatePickerHost } from '@/components/DatePicker';
-import { DialogHost, showSnackbar, SnackbarHost } from '@/components/Dialog';
+import { BusyHost, DialogHost, showSnackbar, SnackbarHost } from '@/components/Dialog';
 import { migrate } from '@/db/migrations';
 import { setBackupLink } from '@/db/repositories/backupLink';
 import { importSeed } from '@/db/seed';
@@ -124,6 +124,8 @@ export default function RootLayout() {
           <Stack.Screen name="ruta/[id]" options={{ ...solidHeader, title: 'Mapa' }} />
           <Stack.Screen name="mis-rutas" options={{ title: 'Mis rutas' }} />
           <Stack.Screen name="mis-rutas/[id]" options={{ title: '' }} />
+          {/* Full screen from the first frame: the map draws its own back button. */}
+          <Stack.Screen name="mis-rutas/mapa/[id]" options={{ headerShown: false, title: 'Mapa' }} />
           <Stack.Screen name="mapa-calor" options={{ ...solidHeader, title: 'Mapa de calor' }} />
           <Stack.Screen name="recta/[id]" options={{ ...solidHeader, title: 'Recta' }} />
           <Stack.Screen name="compartir/[tipo]/[id]" options={{ title: 'Compartir' }} />
@@ -158,6 +160,7 @@ export default function RootLayout() {
           <Stack.Screen name="dev/componentes" options={{ title: 'Componentes' }} />
         </Stack>
         <SnackbarHost />
+        <BusyHost />
         <DialogHost />
         <DatePickerHost />
       </SQLiteProvider>

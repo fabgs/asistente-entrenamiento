@@ -12,16 +12,17 @@ export interface PickedGpx {
   name: string;
 }
 
-/**
- * Lets the user choose a GPX (any type: Android marks .gpx as anything) and checks it as a route.
- * Null if cancelled; throws GpxError with a message for the user.
- */
-export async function pickGpx(): Promise<PickedGpx | null> {
+/** Lets the user choose a GPX (any type: Android marks .gpx as anything); null if cancelled. */
+export async function pickGpxFile(): Promise<File | null> {
   const picked = await File.pickFileAsync({ mimeTypes: ['*/*'] });
-  if (picked.canceled || !picked.result) return null;
+  return picked.canceled || !picked.result ? null : picked.result;
+}
+
+/** Reads a GPX chosen with `pickGpxFile` and checks it as a route; throws GpxError with a message for the user. */
+export async function readGpx(file: File): Promise<PickedGpx> {
   let text: string;
   try {
-    text = await picked.result.text();
+    text = await file.text();
   } catch {
     throw new GpxError('No se pudo leer el fichero.');
   }

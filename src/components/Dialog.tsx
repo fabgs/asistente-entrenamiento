@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing } from '@/theme';
 import { getBottomInset, onBottomInset } from './layers';
@@ -89,6 +89,52 @@ export function showPrompt(
     if (!present) return resolve(null);
     present({ kind: 'prompt', title, confirm: options.confirm ?? 'Guardar', resolve, ...options });
   });
+}
+
+let presentBusy: ((text: string | null) => void) | null = null;
+
+/**
+ * For what takes seconds right after something that is not a dialog (a file picked, 1.8.9): the
+ * card of a `busy` button, over everything and with no way out, until `work` ends. Not a Modal:
+ * iOS may refuse to present one while the system's file picker is still closing.
+ */
+export async function showBusy<T>(text: string, work: () => Promise<T>): Promise<T> {
+  presentBusy?.(text);
+  try {
+    // Two frames for the card to be on screen before work that holds the JavaScript (parsing a GPX).
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return await work();
+  } finally {
+    presentBusy?.(null);
+  }
+}
+
+/** Draws `showBusy`; mounted once in the root layout, after the stack, so it covers the header too. */
+export function BusyHost() {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    presentBusy = setText;
+    return () => {
+      presentBusy = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (text === null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [text]);
+
+  if (text === null) return null;
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.backdrop]} accessibilityViewIsModal>
+      <View style={[styles.dialog, styles.working]} accessibilityLiveRegion="polite">
+        <ActivityIndicator color={colors.primary} size="large" />
+        <AppText variant="rowTitle" style={styles.workingText}>
+          {text}
+        </AppText>
+      </View>
+    </View>
+  );
 }
 
 interface Snack {

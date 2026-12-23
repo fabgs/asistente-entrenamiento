@@ -5,7 +5,7 @@ import { applyChange, type WeightChange } from '@/db/repositories/weightChanges'
 import type { ExerciseMuscles } from '@/domain/muscles';
 import { weekdaysLabel } from '@/domain/schedule';
 import { useDb } from '@/hooks/data';
-import { colors, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 import { OpenChange, SuggestionLine } from './Recommendation';
 import { SlotRow } from './SlotRow';
 import { AppText, Button, Card, Icon, IconButton, RowIcon, SectionLabel, Tag, useBusy } from './ui';
@@ -41,6 +41,10 @@ interface TodayCardProps extends CardBase {
   onStart?: () => void;
   /** «En curso» Tag, or the check of a routine already done today. */
   state?: 'running' | 'done';
+  /** A Tag: «Del lunes», of one put off to today (1.8.10). */
+  note?: string;
+  /** The button to put it off, beside the start one; without it there is none. */
+  onPostpone?: () => void;
 }
 
 /** Rutinas: the days, the pencil to its editor and compact suggestions with «Aplicar». */
@@ -101,6 +105,7 @@ export function RoutineCard(props: RoutineCardProps) {
             <AppText variant="heading">{routine.name}</AppText>
             <View style={styles.subRow}>
               <AppText variant="secondary">{subtitle}</AppText>
+              {today?.note ? <Tag label={today.note} /> : null}
               {today?.state === 'running' ? <Tag label="En curso" tone="info" /> : null}
               {pending.length > 0 ? <Tag label={suggestionsLabel(pending.length)} tone="warning" /> : null}
             </View>
@@ -124,7 +129,23 @@ export function RoutineCard(props: RoutineCardProps) {
       </View>
 
       {today?.startLabel && today.onStart && today.state !== 'done' ? (
-        <Button size="lg" icon="play" title={today.startLabel} onPress={today.onStart} />
+        <View style={styles.actions}>
+          <Button size="lg" icon="play" title={today.startLabel} onPress={today.onStart} style={styles.start} />
+          {/* A quarter of the row, with its word inside: chosen by the user (1.8.10) over a line of its own under the green one. */}
+          {today.onPostpone ? (
+            <Pressable
+              onPress={today.onPostpone}
+              android_ripple={{ color: colors.ripple }}
+              style={styles.postpone}
+              accessibilityRole="button"
+              accessibilityLabel={`Aplazar ${routine.name} a otro día`}>
+              <Icon name="calendar-arrow-right" size={22} color={colors.text} />
+              <AppText variant="axis" numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                Aplazar
+              </AppText>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
 
       {expanded && canExpand ? (
@@ -172,6 +193,20 @@ const styles = StyleSheet.create({
   titles: { flex: 1, gap: spacing.xs },
   subRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   edit: { marginRight: -spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  start: { flex: 1 },
+  // Like a secondary button, as tall as the start one.
+  postpone: {
+    width: '23%',
+    gap: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.cardAlt,
+    overflow: 'hidden',
+  },
   slots: { marginTop: spacing.sm },
   // Each exercise from edge to edge of the card, with the divider on top.
   slot: {

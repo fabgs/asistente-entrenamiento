@@ -159,12 +159,15 @@ describe('archived activities of the cardio catalog (1.8.0, migration 21)', () =
   });
 });
 
-/** The copy a database of before 1.8.4 made: without the shopping list of now, which it does not have. */
+/** The copy a database of before 1.8.4 made: without the tables that came later, which it does not have. */
 async function exportBefore22(db: Db) {
-  await db.execAsync('CREATE TABLE shopping_item (id INTEGER PRIMARY KEY)');
+  const later = ['shopping_item', 'routine_postponement'] as const;
+  for (const table of later) await db.execAsync(`CREATE TABLE ${table} (id INTEGER PRIMARY KEY)`);
   const backup = await exportBackup(db, NOW);
-  await db.execAsync('DROP TABLE shopping_item');
-  delete backup.tables.shopping_item;
+  for (const table of later) {
+    await db.execAsync(`DROP TABLE ${table}`);
+    delete backup.tables[table];
+  }
   return backup;
 }
 

@@ -85,6 +85,7 @@ import type { RepTarget } from '@/domain/types';
 import { warmupProposal, type WarmupSet } from '@/domain/warmup';
 import { nextPendingSlot, nextStep, setsDone, unfinishedText, type NextStep } from '@/domain/workoutMachine';
 import { useDb, useLoader, useNow } from '@/hooks/data';
+import { reschedule } from '@/hooks/editing';
 import { maybeAutoBackup } from '@/services/backup';
 import { ANDROID_ALARM_SETTINGS, openOverlaySettings } from '@/services/notifications';
 import {
@@ -220,6 +221,8 @@ export default function WorkoutScreen() {
     await cancelRestEnd(id);
     const result = await finishSession(db, id, toProgressionSettings(settings));
     leave(() => (result === 'discarded' ? router.dismissTo('/') : router.replace(`/workout/resumen/${id}?nuevo=1`)));
+    // A routine put off to another day and trained before it is not due that day any more (1.8.10).
+    reschedule(db);
     maybeAutoBackup(db, undefined, { force: true });
   };
 

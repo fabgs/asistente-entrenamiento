@@ -25,6 +25,7 @@ import { cardioLogOn, listCardio, setCardioDone, type CardioActivity } from '@/d
 import { cardioSessionsOn, getActiveCardioSession, getCardioSession, type DoneCardioSession } from '@/db/repositories/cardioSessions';
 import { loadDietDay } from '@/db/repositories/diet';
 import { allExerciseMuscles } from '@/db/repositories/muscles';
+import { listPostponements, postponeRoutine, undoPostponement } from '@/db/repositories/postponements';
 import { createRoutine, listRoutines, listSlots, type Routine, type Slot } from '@/db/repositories/routines';
 import {
   discardSession,
@@ -41,6 +42,7 @@ import { sharesLockCountdown, trackingDetails } from '@/domain/cardioPlan';
 import { cardioPool, poolLine, type PoolEntry } from '@/domain/cardioPool';
 import { dayProgress, dietLine, mealSources } from '@/domain/diet';
 import { formatDuration, formatLongDate, formatShortDate, workoutTitle } from '@/domain/format';
+import { comesFromLabel, comingDayLabel, postponeDays, postponedLabel, routinesOn, type PostponeDay } from '@/domain/postpone';
 import { allDoneMessage, isoWeekdayOf, localDateString, weekdaysLabel } from '@/domain/schedule';
 import { useDb, useLoader } from '@/hooks/data';
 import { queueWrite, reschedule } from '@/hooks/editing';
@@ -67,6 +69,8 @@ export default function TodayScreen() {
   const [sheet, setSheet] = useState<'routine' | 'cardio' | null>(null);
   // A walk about to start, with the saved routes it may follow (1.4.9).
   const [follow, setFollow] = useState<{ activity: CardioActivity; routes: RouteListItem[] } | null>(null);
+  // The routine about to be put off and the days it can go to (1.8.10): kept as they were while the sheet slides out.
+  const [postponing, setPostponing] = useState<{ routine: Routine; days: PostponeDay[]; open: boolean } | null>(null);
   const [, run] = useBusy();
   const { data, reload } = useLoader(async (db) => {
     const now = new Date();
@@ -76,6 +80,8 @@ export default function TodayScreen() {
     const slotsByRoutine = new Map<number, Slot[]>();
     for (const r of routines) slotsByRoutine.set(r.id, await listSlots(db, r.id));
     const allCardio = await listCardio(db);
+    const postponements = await listPostponements(db);
+    const { due, postponed } = routinesOn(routines, postponements, date);
     const settings = await getSettings(db);
     // The widget of the home screen shows the same day: what was just done gets its tick there too.
     void refreshTodayWidget(db, now);
@@ -83,8 +89,11 @@ export default function TodayScreen() {
       now,
       date,
       weekday,
-      today: routines.filter((r) => r.weekdays.includes(weekday)),
-      others: routines.filter((r) => !r.weekdays.includes(weekday)),
+      routines,
+      postponements,
+      today: due,
+      postponed,
+      others: routines.filter((r) => !due.some((d) => d.routine.id === r.id)),
       slotsByRoutine,
       openChanges: await listOpenChanges(db),
       muscles: await allExerciseMuscles(db),
@@ -257,6 +266,24 @@ export default function TodayScreen() {
       }
     })();
 
+  const daysFor = (routine: Routine) =>
+    postponeDays(routine, data.date, { routines: data.routines, cardio: data.allCardio, postponements: data.postponements });
+
+  const postpone = (routine: Routine, to: string) =>
+    run(async () => {
+      setPostponing((p) => p && { ...p, open: false });
+      await queueWrite(() => postponeRoutine(db, routine.id, data.date, to));
+      reschedule(db);
+      reload();
+    })();
+
+  const undoPostpone = (routine: Routine) =>
+    run(async () => {
+      await queueWrite(() => undoPostponement(db, routine.id, data.date));
+      reschedule(db);
+      reload();
+    })();
+
   const closeStale = () => {
     const active = data.active!;
     showDialog('Entreno sin terminar', `${workoutTitle(active)} del ${formatShortDate(active.date)}`, [
@@ -281,6 +308,7 @@ export default function TodayScreen() {
             reload();
             return;
           }
+          reschedule(db);
           router.push(`/workout/resumen/${active.id}`);
           maybeAutoBackup(db, undefined, { force: true });
         },
@@ -305,12 +333,14 @@ export default function TodayScreen() {
   for (const s of data.cardioSessions) if (s.activityId !== null) doneTimes.set(s.activityId, (doneTimes.get(s.activityId) ?? 0) + 1);
   for (const c of checkedCardio) doneTimes.set(c.id, Math.max(1, doneTimes.get(c.id) ?? 0));
   const doneRoutineIds = new Set(data.workoutsDone.map((s) => s.routineId));
-  const pendingRoutines = data.today.filter((r) => !doneRoutineIds.has(r.id));
+  const pendingRoutines = data.today.filter((d) => !doneRoutineIds.has(d.routine.id));
+  // Put off today; not while it is being trained after all.
+  const postponedToday = data.postponed.filter((p) => p.routine.id !== data.active?.routineId);
   const pool = cardioPool(data.allCardio, data.weekday, doneTimes);
   const nothingPending = pendingCardio.length === 0 && pendingRoutines.length === 0;
   const stale = !!data.active && data.now.getTime() - data.active.startedAt > STALE_SESSION_MS;
   // The routine card already has "Continuar entreno" when today's routine is the one running.
-  const showActiveCard = !!data.active && (stale || !pendingRoutines.some((r) => r.id === data.active!.routineId));
+  const showActiveCard = !!data.active && (stale || !pendingRoutines.some((d) => d.routine.id === data.active!.routineId));
   const hasDone = data.workoutsDone.length + data.cardioSessions.length + checkedCardio.length > 0;
   // Always there (1.8.0): with nothing of the user's to offer, it opens the cardio catalog.
   const showPoolRow = !data.activeCardio;
@@ -403,7 +433,16 @@ export default function TodayScreen() {
 
       {nothingPending ? (
         // With no plan yet, «Monta tu semana» above says it all: «Todo hecho por hoy» under it, after a loose exercise, made no sense.
-        hasDone && nothingPlanned ? null : hasDone ? (
+        hasDone && nothingPlanned ? null : data.postponed.length > 0 ? (
+          // «Todo hecho» or «Día de descanso» would not be true: something was due and it was put off.
+          postponedToday.length > 0 ? (
+            <EmptyState
+              icon="calendar-arrow-right"
+              title="Nada más por hoy"
+              text={hasDone ? 'El resto lo has aplazado.' : 'Has aplazado lo que tocaba.'}
+            />
+          ) : null
+        ) : hasDone ? (
           <EmptyState icon="check-circle-outline" title="Todo hecho por hoy" text={allDoneMessage(data.date)} />
         ) : data.today.length === 0 && data.cardio.length === 0 && (data.hasRoutines || data.allCardio.length > 0) ? (
           <EmptyState
@@ -441,7 +480,7 @@ export default function TodayScreen() {
               ))}
             </ListGroup>
           ) : null}
-          {pendingRoutines.map((r) => (
+          {pendingRoutines.map(({ routine: r, from }) => (
             <RoutineCard
               key={r.id}
               mode="today"
@@ -452,6 +491,10 @@ export default function TodayScreen() {
               startLabel={data.active?.routineId === r.id ? 'Continuar entreno' : 'Empezar rutina'}
               state={data.active?.routineId === r.id ? 'running' : undefined}
               onStart={() => start(r)}
+              note={from ? comesFromLabel(from) : undefined}
+              onPostpone={
+                data.active?.routineId === r.id || daysFor(r).length === 0 ? undefined : () => setPostponing({ routine: r, days: daysFor(r), open: true })
+              }
               onChanged={reload}
             />
           ))}
@@ -459,6 +502,27 @@ export default function TodayScreen() {
         </Section>
       )}
       {nothingPending ? profileRow : null}
+
+      {postponedToday.length > 0 ? (
+        <ListGroup>
+          {postponedToday.map(({ routine, to }) => (
+            <ListRow
+              key={routine.id}
+              left={<Icon name="calendar-arrow-right" size={22} color={colors.muted} />}
+              title={<AppText variant="rowTitle" style={{ color: colors.muted }}>{routine.name}</AppText>}
+              subtitle={postponedLabel(to, data.date)}
+              right={
+                <Button
+                  kind="text"
+                  title="Deshacer"
+                  accessibilityLabel={`Deshacer: ${routine.name} vuelve a hoy`}
+                  onPress={() => undoPostpone(routine)}
+                />
+              }
+            />
+          ))}
+        </ListGroup>
+      ) : null}
 
       {hasDone ? (
         <Section label="Hecho">
@@ -543,6 +607,31 @@ export default function TodayScreen() {
             );
           })}
         </ListGroup>
+      </Sheet>
+
+      <Sheet
+        visible={!!postponing?.open}
+        title={postponing ? `Aplazar «${postponing.routine.name}»` : ''}
+        onClose={() => setPostponing((p) => p && { ...p, open: false })}>
+        <AppText variant="secondary">Solo esta vez: la rutina no cambia de día.</AppText>
+        <ScrollView style={{ flexGrow: 0 }}>
+          <ListGroup style={{ backgroundColor: colors.cardAlt }}>
+            {(postponing?.days ?? []).map((day) => (
+              <ListRow
+                key={day.date}
+                onPress={() => postpone(postponing!.routine, day.date)}
+                chevron={false}
+                title={comingDayLabel(day.date, data.date)}
+                subtitle={
+                  <AppText variant="secondary" numberOfLines={2}>
+                    {day.plan.join(' · ') || 'Descanso'}
+                  </AppText>
+                }
+                right={day.suggested ? <Tag label="Sin rutina" tone="success" /> : undefined}
+              />
+            ))}
+          </ListGroup>
+        </ScrollView>
       </Sheet>
 
       <FollowRouteSheet

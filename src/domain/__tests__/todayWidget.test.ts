@@ -15,7 +15,7 @@ const cardio: WidgetCardio[] = [
 ];
 
 const snapshot = (over: Partial<Parameters<typeof widgetSnapshot>[0]> = {}) =>
-  widgetSnapshot({ routines, cardio, date: '2026-12-07', doneRoutineIds: [], doneCardioIds: [], colors, ...over });
+  widgetSnapshot({ routines, cardio, date: '2026-12-07', doneRoutineIds: [], doneCardioIds: [], postponements: [], colors, ...over });
 
 describe('widgetSnapshot', () => {
   it('has the seven days, Monday first, each with its routines and then its cardio', () => {

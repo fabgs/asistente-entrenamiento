@@ -523,6 +523,16 @@ export const MIGRATIONS: string[] = [
   UPDATE shopping_item SET state = 'bought' WHERE food_id IN (SELECT food_id FROM shopping_tick);
   DROP TABLE shopping_tick;
   `,
+  // «Aplazar» (1.8.10): a routine moved, only that time, from a date to a later one.
+  `
+  CREATE TABLE routine_postponement (
+    routine_id INTEGER NOT NULL REFERENCES routine(id) ON DELETE CASCADE,
+    from_date TEXT NOT NULL,
+    to_date TEXT NOT NULL,
+    PRIMARY KEY (routine_id, from_date),
+    CHECK (to_date > from_date)
+  );
+  `,
 ];
 
 export async function migrate(db: Db): Promise<void> {

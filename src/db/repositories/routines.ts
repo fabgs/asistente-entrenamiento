@@ -7,6 +7,7 @@ import type {
   SlotRule,
 } from '@/domain/types';
 import { bool, int, type Db } from '../db';
+import { dropOrphanPostponements } from './postponements';
 import { expireOpenChanges } from './weightChanges';
 
 /** The hidden (archived) routine that holds the slots of exercises done loose and in no routine. */
@@ -217,6 +218,7 @@ export async function setRoutineWeekdays(db: Db, routineId: number, weekdays: Is
     for (const weekday of new Set(weekdays)) {
       await db.runAsync('INSERT INTO routine_weekday (routine_id, weekday) VALUES (?, ?)', routineId, weekday);
     }
+    await dropOrphanPostponements(db, routineId);
   });
 }
 
@@ -226,6 +228,7 @@ export async function setRoutineOnWeekday(db: Db, routineId: number, weekday: Is
     await db.runAsync('INSERT OR IGNORE INTO routine_weekday (routine_id, weekday) VALUES (?, ?)', routineId, weekday);
   } else {
     await db.runAsync('DELETE FROM routine_weekday WHERE routine_id = ? AND weekday = ?', routineId, weekday);
+    await dropOrphanPostponements(db, routineId);
   }
 }
 
@@ -234,6 +237,7 @@ export async function archiveRoutine(db: Db, routineId: number): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync('UPDATE routine SET archived = 1 WHERE id = ?', routineId);
     await db.runAsync('DELETE FROM routine_weekday WHERE routine_id = ?', routineId);
+    await dropOrphanPostponements(db, routineId);
   });
 }
 

@@ -3,6 +3,7 @@ import { extraSlotIds, looseSlotIds, parseWeightToday, slotToOpen, withWeightTod
 import { localDateString } from '@/domain/schedule';
 import type { ProgressionSettings, SessionPerformance } from '@/domain/types';
 import { bool, type Db } from '../db';
+import { forgetPostponed } from './postponements';
 import { listSlots, listSlotsByIds, slotRule, type Slot } from './routines';
 import { createRecommendation, expireOpenChanges } from './weightChanges';
 
@@ -599,6 +600,7 @@ export async function finishSession(
       sessionId,
     );
     for (const slot of slots) await proposeForSlot(db, slot, sessionId, settings, now, session.routineId !== null && !slot.extra);
+    if (session.routineId !== null) await forgetPostponed(db, session.routineId, session.date);
   });
   return 'finished';
 }

@@ -1,5 +1,6 @@
 import type { Db } from '@/db/db';
 import { cardioLogOn, listCardio } from '@/db/repositories/cardio';
+import { listPostponements } from '@/db/repositories/postponements';
 import { listRoutines, listSlots } from '@/db/repositories/routines';
 import { finishedSessionsOn } from '@/db/repositories/sessions';
 import { localDateString } from '@/domain/schedule';
@@ -23,6 +24,7 @@ export async function refreshTodayWidget(db: Db, now = new Date()): Promise<void
     const snapshot = widgetSnapshot({
       routines: counted,
       cardio: await listCardio(db),
+      postponements: await listPostponements(db),
       date,
       doneRoutineIds: (await finishedSessionsOn(db, date)).flatMap((s) => (s.routineId === null ? [] : [s.routineId])),
       doneCardioIds: [...(await cardioLogOn(db, date)).keys()],

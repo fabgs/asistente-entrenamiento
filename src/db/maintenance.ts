@@ -22,6 +22,7 @@ export const BACKUP_TABLES = [
   'exercise_muscle',
   'routine',
   'routine_weekday',
+  'routine_postponement',
   'routine_slot',
   'cardio_activity',
   // Before the walks that point to it.

@@ -58,9 +58,11 @@ GitHub compila la app de iPhone sin firmar ([.github/workflows/ios.yml](.github/
 
 1. «Close» en la pantalla de inicio de sesión. Settings → User Customizations → desactiva **On-Device Anisette** y cierra SideStore del todo.
 2. Settings → User Customizations → **Reset adi.pb**, sin «Keep headers» → Reset & Sign Out.
-3. Settings → Anisette Servers → **`https://mac-ani.jkcoxson.com`**, con «Enable Auto Rotation» desactivado.
+3. Settings → Anisette Servers → **SideStore (New)** (`https://new.ani.sidestore.io`), con «Enable Auto Rotation» desactivado. En noviembre fue `https://mac-ani.jkcoxson.com`, que desde el 20 de diciembre da el error de abajo.
 4. User Customizations → Anisette Client Configuration → Remote Server Sync → **Fetch** → **Save as Overrides**. En **Client Info** cambia la versión para que quede `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>` (el User Agent, como venga) → **Save Overrides**. Nunca «Reset to Defaults» ahí.
 5. Cierra SideStore del todo, conecta LocalDevVPN, ábrela e inicia sesión.
+
+**Si al instalar o renovar sale «not provisioned for this server (-45061); reprovision required»** (desde el 20 de diciembre de 2026; incidencia [#1836](https://github.com/SideStore/SideStore/issues/1836)): Settings → Anisette Servers → **SideStore (New)**, con «Enable Auto Rotation» desactivado; cierra SideStore del todo, conecta LocalDevVPN, ábrela y repite. Así se arregló el 23 de diciembre, sin cerrar la sesión. Si no basta, a otros les ha servido además **Reset adi.pb** con «Keep header customizations» marcado y volver a iniciar sesión.
 
 **Déjalo así:** el Modo de desarrollador activado (sin él no abren ni SideStore ni Entreno), LocalDevVPN conectada y la actualización en segundo plano de SideStore activada (Ajustes → General), para que renueve sola. No borres Entreno: se van sus datos del iPhone.
 
